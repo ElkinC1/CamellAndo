@@ -26,11 +26,13 @@ import com.example.camellando.data.repository.remote.SupabaseUserReportRepositor
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.FlowType
+import io.github.jan.supabase.annotations.SupabaseExperimental
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.realtime.Realtime
 
 object AppContainer {
+    @OptIn(SupabaseExperimental::class)
     val supabase by lazy {
         createSupabaseClient(
             supabaseUrl = BuildConfig.SUPABASE_URL,
@@ -40,10 +42,13 @@ object AppContainer {
                 flowType = FlowType.PKCE
                 scheme = "com.example.camellando"
                 host = "auth-callback"
+                checkSessionOnRequest = true
             }
 
             install(Postgrest)
-            install(Storage)
+            install(Storage) {
+                requireValidSession = true
+            }
             install(Realtime)
         }
     }

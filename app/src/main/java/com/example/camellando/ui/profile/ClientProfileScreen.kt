@@ -18,17 +18,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val ClientBlue = Color(0xFF2563EB)
 private val ClientGray = Color(0xFF64748B)
 
 @Composable
 fun ClientProfileScreen(
+    viewModel: ClientProfileViewModel? = null,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onSettings: () -> Unit = {},
     onViewDetail: () -> Unit = {}
 ) {
+    val state by (viewModel?.uiState ?: kotlinx.coroutines.flow.MutableStateFlow(ClientProfileUiState(isLoading = false)))
+        .collectAsStateWithLifecycle()
+    val profile = state.profile
+    val initials = profile?.displayName.orEmpty().split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("")
     Column(
         modifier
             .fillMaxSize()
@@ -80,7 +87,7 @@ fun ClientProfileScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "U",
+                    initials.ifBlank { "U" },
                     color = Color.White,
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Bold
@@ -105,14 +112,17 @@ fun ClientProfileScreen(
             Spacer(Modifier.height(14.dp))
 
             Text(
-                "Usuario Contratador",
+                profile?.displayName ?: if (state.isLoading) "Cargando perfil..." else "Perfil de cliente",
                 fontSize = 23.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF111827)
             )
 
             Text(
-                "Cliente activo desde Feb 2024 • Manta",
+                listOfNotNull(
+                    if (profile != null) "Cuenta ${profile.accountStatus.name.lowercase()}" else null,
+                    profile?.location
+                ).joinToString(" • ").ifBlank { state.errorMessage ?: "Información de tu cuenta" },
                 fontSize = 12.sp,
                 color = ClientGray
             )

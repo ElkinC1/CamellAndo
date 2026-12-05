@@ -1,5 +1,9 @@
 package com.example.camellando.ui.profile
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -14,6 +18,13 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.camellando.data.mock.ProviderDummy
 import com.example.camellando.data.mock.mockProviders
 import androidx.compose.foundation.Image
@@ -39,16 +52,36 @@ private val ProfileGold = Color(0xFFF59E0B)
 @Composable
 fun ProviderProfileScreen(
     modifier: Modifier = Modifier,
+    cvViewModel: ProviderCvViewModel? = null,
     onNavigateToPortfolio: () -> Unit = {}
 ) {
-    val provider = mockProviders.first()
+    val context = LocalContext.current
+    val cvState by (cvViewModel?.uiState ?: kotlinx.coroutines.flow.MutableStateFlow(ProviderCvUiState(false)))
+        .collectAsStateWithLifecycle()
+    val selectCv = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null && cvViewModel != null) cvViewModel.uploadCv(uri, context.contentResolver)
+    }
+    LaunchedEffect(cvState.cvUrl) {
+        val url = cvState.cvUrl ?: return@LaunchedEffect
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            android.widget.Toast.makeText(context, "No se pudo abrir el CV.", android.widget.Toast.LENGTH_LONG).show()
+        }
+        cvViewModel?.onCvUrlHandled()
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFFF3F4F6))
             .verticalScroll(rememberScrollState())
     ) {
-        ProviderHeader(provider)
+        cvState.profile?.let { ProviderHeader(it) }
+        ProviderCvCard(
+            state = cvState,
+            onSelectCv = { selectCv.launch("application/pdf") },
+            onOpenCv = { cvViewModel?.openCv() }
+        )
         Spacer(modifier = Modifier.height(12.dp))
         PortfolioSummary(onViewPortfolio = {onNavigateToPortfolio()})
         Spacer(Modifier.height(12.dp))
@@ -57,8 +90,52 @@ fun ProviderProfileScreen(
         ProviderPosts()
     }
 }
+
 @Composable
-private fun ProviderHeader(provider: ProviderDummy) {
+private fun ProviderCvCard(
+    state: ProviderCvUiState,
+    onSelectCv: () -> Unit,
+    onOpenCv: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Currículum", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = ProfileText)
+            Text(
+                if (state.hasCv) "Tienes un CV guardado. Puedes abrirlo o reemplazarlo."
+                else "Agrega tu CV en PDF para complementar tu perfil.",
+                fontSize = 14.sp,
+                color = ProfileGray
+            )
+            if (state.isLoading || state.isUploading) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.hasCv) OutlinedButton(onClick = onOpenCv, enabled = !state.isUploading) {
+                    Text("Ver CV")
+                }
+                Button(
+                    onClick = onSelectCv,
+                    enabled = state.canManageCv && !state.isLoading && !state.isUploading
+                ) {
+                    Text(if (state.hasCv) "Reemplazar CV" else "Subir CV")
+                }
+            }
+            state.errorMessage?.let { Text(it, color = Color(0xFFB91C1C), fontSize = 13.sp) }
+            state.successMessage?.let { Text(it, color = Color(0xFF15803D), fontSize = 13.sp) }
+            Text("Formato PDF, máximo 10 MB.", color = ProfileGray, fontSize = 12.sp)
+        }
+    }
+}
+@Composable
+private fun ProviderHeader(profile: com.example.camellando.data.model.Profile) {
+    val priceRange = if (profile.minPrice != null && profile.maxPrice != null) {
+        "\$${profile.minPrice} - \$${profile.maxPrice}"
+    } else {
+        "Rango de precios no definido"
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -95,7 +172,7 @@ private fun ProviderHeader(provider: ProviderDummy) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = provider.name
+                    text = profile.displayName
                         .split(" ")
                         .take(2)
                         .mapNotNull { it.firstOrNull() }
@@ -110,7 +187,7 @@ private fun ProviderHeader(provider: ProviderDummy) {
 
             // Nombre del prestador.
             Text(
-                text = provider.name,
+                text = profile.displayName,
                 fontSize = 25.sp,
                 lineHeight = 30.sp,
                 fontWeight = FontWeight.Bold,
@@ -121,14 +198,14 @@ private fun ProviderHeader(provider: ProviderDummy) {
 
             // Oficio.
             Text(
-                text = provider.profession,
+                text = profile.occupation ?: "Oficio no definido",
                 fontSize = 17.sp,
                 color = ProfileText
             )
 
             // Rango de precios.
             Text(
-                text = provider.priceRange,
+                text = priceRange,
                 fontSize = 17.sp,
                 color = ProfileText
             )
@@ -146,7 +223,7 @@ private fun ProviderHeader(provider: ProviderDummy) {
                 )
 
                 Text(
-                    text = provider.city,
+                    text = profile.location ?: "Ubicación no definida",
                     fontSize = 16.sp,
                     color = ProfileText
                 )
@@ -161,7 +238,7 @@ private fun ProviderHeader(provider: ProviderDummy) {
                     modifier = Modifier
                         .size(9.dp)
                         .background(
-                            color = if (provider.isActive) {
+                            color = if (profile.accountStatus == com.example.camellando.data.model.AccountStatus.ACTIVE) {
                                 Color(0xFF16A34A)
                             } else {
                                 Color(0xFF9CA3AF)
@@ -171,9 +248,9 @@ private fun ProviderHeader(provider: ProviderDummy) {
                 )
 
                 Text(
-                    text = if (provider.isActive) "Activo" else "Inactivo",
+                    text = if (profile.accountStatus == com.example.camellando.data.model.AccountStatus.ACTIVE) "Activo" else "Inactivo",
                     fontSize = 16.sp,
-                    color = if (provider.isActive) {
+                    color = if (profile.accountStatus == com.example.camellando.data.model.AccountStatus.ACTIVE) {
                         Color(0xFF15803D)
                     } else {
                         ProfileGray
@@ -196,14 +273,14 @@ private fun ProviderHeader(provider: ProviderDummy) {
                 )
 
                 Text(
-                    text = provider.rating.toString(),
+                    text = "—",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = ProfileText
                 )
 
                 Text(
-                    text = "(${provider.reviewCount} reseñas)",
+                    text = "(calificaciones pendientes)",
                     fontSize = 15.sp,
                     color = ProfileGray
                 )

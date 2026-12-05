@@ -3,6 +3,7 @@ package com.example.camellando.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -93,6 +94,20 @@ fun BottomNavigationBar(
             onClick = { onNavigate(Screen.Search) },
             icon = { Icon(Icons.Default.Search, contentDescription = "Buscar") },
             label = { Text("Buscar", fontSize = 11.sp) },
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = primaryBlue,
+                selectedTextColor = primaryBlue
+            )
+        )
+
+        // 4. Perfil propio
+        NavigationBarItem(
+            selected = currentRoute == Screen.MyProfile.route ||
+                currentRoute == Screen.ProviderProfile.route ||
+                currentRoute == Screen.ClientProfile.route,
+            onClick = { onNavigate(Screen.MyProfile) },
+            icon = { Icon(Icons.Outlined.AccountCircle, contentDescription = "Perfil") },
+            label = { Text("Perfil", fontSize = 11.sp) },
             colors = NavigationBarItemDefaults.colors(
                 selectedIconColor = primaryBlue,
                 selectedTextColor = primaryBlue

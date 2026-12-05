@@ -7,6 +7,7 @@ sealed class Screen(val route: String) {
     object CreateOffer : Screen("create_offer")
     object ProviderProfile : Screen("provider_profile")
     object Home : Screen("home")
+    object MyProfile : Screen("my_profile")
     object CreatePost : Screen("create_post")
     object Search : Screen("search")
     object ProviderDetail : Screen("provider_detail")

@@ -70,6 +70,7 @@ fun HomeScreen(
     onNavigateToDetail: (String) -> Unit = {},
     onNavigateToSearch: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
+    onNavigateToMyProfile: () -> Unit = onNavigateToProfile,
     onNavigateToProviderProfile: () -> Unit = {},
     onNavigateToChat: () -> Unit = {},
     onNavigateToOfferReceived: () -> Unit = {},
@@ -77,7 +78,7 @@ fun HomeScreen(
         when (screen) {
             Screen.Chat -> onNavigateToChat()
             Screen.Search -> onNavigateToSearch()
-            Screen.ClientProfile -> onNavigateToProfile()
+            Screen.MyProfile -> onNavigateToMyProfile()
             Screen.OfferReceived -> onNavigateToOfferReceived()
             else -> {}
         }
@@ -130,6 +131,7 @@ fun HomeScreen(
         onNavigateToDetail = onNavigateToDetail,
         onNavigateToSearch = onNavigateToSearch,
         onNavigateToProfile = onNavigateToProfile,
+        onNavigateToMyProfile = onNavigateToMyProfile,
         onNavigateToProviderProfile = onNavigateToProviderProfile,
         onNavigateToChat = onNavigateToChat,
         onNavigateToOfferReceived = onNavigateToOfferReceived,
@@ -171,6 +173,7 @@ private fun HomeContent(
     onNavigateToDetail: (String) -> Unit,
     onNavigateToSearch: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onNavigateToMyProfile: () -> Unit = onNavigateToProfile,
     onNavigateToProviderProfile: () -> Unit,
     onNavigateToChat: () -> Unit,
     onNavigateToOfferReceived: () -> Unit = {},
@@ -260,7 +263,7 @@ private fun HomeContent(
                                 )
                             }
                         }
-                        IconButton(onClick = onNavigateToProfile) {
+                        IconButton(onClick = onNavigateToMyProfile) {
                             Icon(
                                 Icons.Default.Person,
                                 contentDescription = "Perfil",

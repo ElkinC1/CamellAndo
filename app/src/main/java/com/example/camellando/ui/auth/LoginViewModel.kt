@@ -3,6 +3,8 @@ package com.example.camellando.ui.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.camellando.data.repository.AuthRepository
+import com.example.camellando.data.model.UserRole
+import com.example.camellando.data.repository.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,14 +12,18 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class LoginViewModel(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val profileRepository: ProfileRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
+    private val _authenticatedRole = MutableStateFlow<UserRole?>(null)
+    val authenticatedRole: StateFlow<UserRole?> = _authenticatedRole.asStateFlow()
 
     fun onLoginNavigationHandled() {
         _uiState.update { it.copy(loginSucceeded = false) }
+        _authenticatedRole.value = null
     }
 
     fun onEmailChange(email: String) {
@@ -76,20 +82,27 @@ class LoginViewModel(
                     it.copy(isLoading = true, errorMessage = null, loginSucceeded = false)
                 }
                 viewModelScope.launch {
-                    authRepository.signIn(email, state.password)
-                        .onSuccess {
-                            _uiState.update {
-                                it.copy(isLoading = false, loginSucceeded = true)
-                            }
+                    val signInResult = authRepository.signIn(email, state.password)
+                    val userId = signInResult.getOrNull()
+                    val profileResult = userId?.let { profileRepository.getProfile(it) }
+                    val profile = profileResult?.getOrNull()
+                    if (userId != null && profile != null) {
+                        _authenticatedRole.value = profile.role
+                        _uiState.update {
+                            it.copy(isLoading = false, loginSucceeded = true)
                         }
-                        .onFailure {
-                            _uiState.update {
-                                it.copy(
-                                    isLoading = false,
-                                    errorMessage = "No se pudo iniciar sesión. Verifica tus datos e inténtalo de nuevo."
-                                )
-                            }
+                    } else {
+                        if (userId != null) authRepository.signOut()
+                        val errorMessage = signInResult.exceptionOrNull()?.localizedMessage
+                            ?: profileResult?.exceptionOrNull()?.localizedMessage
+                            ?: "No se encontró el perfil de esta cuenta."
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                errorMessage = "No se pudo iniciar sesión. $errorMessage"
+                            )
                         }
+                    }
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.example.camellando.data.repository.remote
 import com.example.camellando.data.repository.StorageRepository
 import com.example.camellando.data.repository.repositorySafeCall
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
 import kotlin.time.Duration.Companion.seconds
@@ -31,8 +32,13 @@ class SupabaseStorageRepository(
     ): Result<String> = repositorySafeCall {
         require(contentType == PDF_CONTENT_TYPE) { "El CV debe estar en formato PDF." }
         require(path.lowercase().endsWith(".pdf")) { "La ruta del CV debe terminar en .pdf." }
+        val userId = supabase.auth.currentUserOrNull()?.id
+            ?: error("Inicia sesión nuevamente para subir tu CV.")
+        require(path.substringBefore('/') == userId) {
+            "El CV debe guardarse dentro de la carpeta del usuario autenticado."
+        }
         supabase.storage.from(CV_BUCKET).upload(path, bytes) {
-            upsert = true
+            upsert = false
             this.contentType = ContentType.parse(contentType)
         }
         path

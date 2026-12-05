@@ -42,7 +42,7 @@ fun SearchScreen(
         when (screen) {
             Screen.Home -> onNavigateHome()
             Screen.Chat -> onNavigateMessages()
-            Screen.ClientProfile -> onNavigateProfile()
+            Screen.MyProfile -> onNavigateProfile()
             else -> {}
         }
     }

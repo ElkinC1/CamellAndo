@@ -3,6 +3,12 @@ package com.example.camellando.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -21,7 +27,11 @@ import com.example.camellando.ui.search.*
 fun AppNavigation() {
     val navController = rememberNavController()
     val authViewModelFactory = remember {
-        AppViewModelFactory(AppContainer.authRepository)
+        AppViewModelFactory(
+            AppContainer.authRepository,
+            AppContainer.profileRepository,
+            AppContainer.storageRepository
+        )
     }
     val loginViewModel: LoginViewModel = viewModel(
         factory = authViewModelFactory
@@ -128,7 +138,11 @@ fun AppNavigation() {
         }
 
         composable(Screen.ProviderProfile.route) {
-            ProviderProfileScreen(onNavigateToPortfolio = {navController.navigate(Screen.ProviderDetail.route) })
+            val providerCvViewModel: ProviderCvViewModel = viewModel(factory = authViewModelFactory)
+            ProviderProfileScreen(
+                cvViewModel = providerCvViewModel,
+                onNavigateToPortfolio = { navController.navigate(Screen.ProviderDetail.route) }
+            )
         }
 
         composable(Screen.Home.route) {
@@ -146,7 +160,10 @@ fun AppNavigation() {
                     navController.navigate(Screen.Search.route)
                 },
                 onNavigateToProfile = {
-                    navController.navigate(Screen.ClientProfile.route)
+                    navController.navigate(Screen.MyProfile.route) { launchSingleTop = true }
+                },
+                onNavigateToMyProfile = {
+                    navController.navigate(Screen.MyProfile.route) { launchSingleTop = true }
                 },
                 onNavigateToProviderProfile = {
                     navController.navigate(Screen.ProviderProfile.route)
@@ -158,6 +175,46 @@ fun AppNavigation() {
                     navController.navigate(Screen.OfferReceived.route)
                 }
             )
+        }
+
+        composable(Screen.MyProfile.route) {
+            val profileViewModel: ClientProfileViewModel = viewModel(factory = authViewModelFactory)
+            val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
+
+            when {
+                profileState.isLoading -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+
+                profileState.profile?.role == com.example.camellando.data.model.UserRole.PROVIDER -> {
+                    val providerCvViewModel: ProviderCvViewModel = viewModel(factory = authViewModelFactory)
+                    Column(Modifier.fillMaxSize()) {
+                        ProviderProfileScreen(
+                            modifier = Modifier.weight(1f),
+                            cvViewModel = providerCvViewModel,
+                            onNavigateToPortfolio = {
+                                navController.navigate(Screen.ProviderDetail.route)
+                            }
+                        )
+                        com.example.camellando.ui.components.BottomNavigationBar(navController)
+                    }
+                }
+
+                else -> Column(Modifier.fillMaxSize()) {
+                    ClientProfileScreen(
+                        viewModel = profileViewModel,
+                        modifier = Modifier.weight(1f),
+                        onBack = navigateToHome,
+                        onViewDetail = {
+                            navController.navigate(Screen.ProviderDetail.route)
+                        }
+                    )
+                    com.example.camellando.ui.components.BottomNavigationBar(navController)
+                }
+            }
         }
 
         composable(Screen.CreatePost.route) {
@@ -194,10 +251,10 @@ fun AppNavigation() {
                     navController.navigate(Screen.Chat.route)
                 },
                 onNavigateProfile = {
-                    navController.navigate(Screen.ClientProfile.route)
+                    navController.navigate(Screen.MyProfile.route) { launchSingleTop = true }
                 },
                 onNavigateMenu = {
-                    navController.navigate(Screen.ClientProfile.route)
+                    navController.navigate(Screen.MyProfile.route) { launchSingleTop = true }
                 },
                 onProviderClick = {
                     navController.navigate(Screen.ProviderDetail.route)
@@ -252,7 +309,9 @@ fun AppNavigation() {
         }
 
         composable(Screen.ClientProfile.route) {
+            val clientProfileViewModel: ClientProfileViewModel = viewModel(factory = authViewModelFactory)
             ClientProfileScreen(
+                viewModel = clientProfileViewModel,
                 onBack = {
                     navController.popBackStack()
                 },
