@@ -261,15 +261,15 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Botón de Google (solo visual por ahora)
         OutlinedButton(
             onClick = {
-                // Espacio para sesión con Google.
+                loginViewModel.onGoogleLoginClick()
             },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            shape = RoundedCornerShape(28.dp)
+            shape = RoundedCornerShape(28.dp),
+            enabled = !uiState.isLoading && !uiState.isGoogleLoading
         ) {
             Text(
                 text = "G",
@@ -280,7 +280,7 @@ fun LoginScreen(
             Spacer(modifier = Modifier.width(10.dp))
 
             Text(
-                text = "Continuar con Google",
+                text = if (uiState.isGoogleLoading) "Abriendo Google..." else "Continuar con Google",
                 color = Color(0xFF111827)
             )
         }

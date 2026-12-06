@@ -20,6 +20,7 @@ interface AuthRepository {
     ): Result<String>
 
     suspend fun signIn(email: String, password: String): Result<String>
+    suspend fun signInWithGoogle(): Result<Unit>
     suspend fun signOut(): Result<Unit>
     suspend fun getCurrentUserId(): Result<String?>
     fun observeSession(): Flow<AuthSessionState>

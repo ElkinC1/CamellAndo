@@ -8,6 +8,7 @@ import com.example.camellando.data.repository.repositorySafeCall
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -63,6 +64,10 @@ class SupabaseAuthRepository(
 
         supabase.auth.currentUserOrNull()?.id
             ?: error("El inicio de sesión terminó sin una sesión de usuario.")
+    }
+
+    override suspend fun signInWithGoogle(): Result<Unit> = repositorySafeCall {
+        supabase.auth.signInWith(Google)
     }
 
     override suspend fun signOut(): Result<Unit> =
