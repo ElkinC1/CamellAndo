@@ -32,6 +32,7 @@ class SupabaseProfileRepository(
         repositorySafeCall {
             val updateDto = UpdateProfileDto(
                 displayName = profile.displayName,
+                role = profile.role.name,
                 bio = profile.bio,
                 avatarPath = profile.avatarPath,
                 cvPath = profile.cvPath,

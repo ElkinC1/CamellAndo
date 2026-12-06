@@ -9,7 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,7 +28,9 @@ fun ClientProfileScreen(
     viewModel: ClientProfileViewModel? = null,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
-    onSettings: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    isSigningOut: Boolean = false,
+    signOutError: String? = null,
     onViewDetail: () -> Unit = {}
 ) {
     val state by (viewModel?.uiState ?: kotlinx.coroutines.flow.MutableStateFlow(ClientProfileUiState(isLoading = false)))
@@ -56,13 +57,11 @@ fun ClientProfileScreen(
                 )
             }
 
-            IconButton(onClick = onSettings) {
-                Icon(
-                    Icons.Outlined.Settings,
-                    contentDescription = "Configuración",
-                    tint = Color(0xFF334155)
-                )
-            }
+            ProfileSettingsMenu(
+                onSignOut = onSignOut,
+                isSigningOut = isSigningOut,
+                errorMessage = signOutError
+            )
         }
 
         Column(

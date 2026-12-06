@@ -53,7 +53,10 @@ private val ProfileGold = Color(0xFFF59E0B)
 fun ProviderProfileScreen(
     modifier: Modifier = Modifier,
     cvViewModel: ProviderCvViewModel? = null,
-    onNavigateToPortfolio: () -> Unit = {}
+    onNavigateToPortfolio: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    isSigningOut: Boolean = false,
+    signOutError: String? = null
 ) {
     val context = LocalContext.current
     val cvState by (cvViewModel?.uiState ?: kotlinx.coroutines.flow.MutableStateFlow(ProviderCvUiState(false)))
@@ -76,7 +79,14 @@ fun ProviderProfileScreen(
             .background(Color(0xFFF3F4F6))
             .verticalScroll(rememberScrollState())
     ) {
-        cvState.profile?.let { ProviderHeader(it) }
+        cvState.profile?.let {
+            ProviderHeader(
+                profile = it,
+                onSignOut = onSignOut,
+                isSigningOut = isSigningOut,
+                signOutError = signOutError
+            )
+        }
         ProviderCvCard(
             state = cvState,
             onSelectCv = { selectCv.launch("application/pdf") },
@@ -130,7 +140,12 @@ private fun ProviderCvCard(
     }
 }
 @Composable
-private fun ProviderHeader(profile: com.example.camellando.data.model.Profile) {
+private fun ProviderHeader(
+    profile: com.example.camellando.data.model.Profile,
+    onSignOut: () -> Unit,
+    isSigningOut: Boolean,
+    signOutError: String?
+) {
     val priceRange = if (profile.minPrice != null && profile.maxPrice != null) {
         "\$${profile.minPrice} - \$${profile.maxPrice}"
     } else {
@@ -146,6 +161,13 @@ private fun ProviderHeader(profile: com.example.camellando.data.model.Profile) {
                 .fillMaxWidth()
                 .height(125.dp)
                 .background(Color(0xFFD9D9D9))
+        )
+
+        ProfileSettingsMenu(
+            onSignOut = onSignOut,
+            isSigningOut = isSigningOut,
+            errorMessage = signOutError,
+            modifier = Modifier.align(Alignment.TopEnd)
         )
 
         Column(

@@ -8,6 +8,8 @@ data class UpdateProfileDto(
     @SerialName("display_name")
     val displayName: String,
 
+    val role: String,
+
     val bio: String?,
 
     @SerialName("avatar_path")

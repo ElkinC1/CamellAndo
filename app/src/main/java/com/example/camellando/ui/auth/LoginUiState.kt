@@ -7,5 +7,6 @@ data class LoginUiState(
     val isLoading: Boolean = false,
     val isGoogleLoading: Boolean = false,
     val loginSucceeded: Boolean = false,
+    val requiresGoogleProfileCompletion: Boolean = false,
     val errorMessage: String? = null
 )

@@ -60,6 +60,7 @@ fun ServiceProfileSetupScreen(
     isRegistering: Boolean = false,
     registrationError: String? = null,
     registrationSucceeded: Boolean = false,
+    isGoogleProfileCompletion: Boolean = false,
     onBackClick: () -> Unit = {},
     onRegisterProvider: (ProviderRegistrationDetails) -> Unit = {},
     onRegistrationFinished: () -> Unit = {}
@@ -71,7 +72,8 @@ fun ServiceProfileSetupScreen(
         if (registrationSucceeded) {
             Toast.makeText(
                 context,
-                "Registro completado. Confirma tu correo antes de iniciar sesión.",
+                if (isGoogleProfileCompletion) "Perfil completado. Ya puedes continuar." else
+                    "Registro completado. Confirma tu correo antes de iniciar sesión.",
                 Toast.LENGTH_LONG
             ).show()
             onRegistrationFinished()

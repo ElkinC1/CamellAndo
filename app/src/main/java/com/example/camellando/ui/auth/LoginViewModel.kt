@@ -29,14 +29,16 @@ class LoginViewModel(
             authRepository.observeSession().collect { sessionState ->
                 if (googleSignInPending && sessionState is com.example.camellando.data.model.AuthSessionState.SignedIn) {
                     googleSignInPending = false
-                    completeLogin(sessionState.userId)
+                    completeLogin(sessionState.userId, isGoogleSignIn = true)
                 }
             }
         }
     }
 
     fun onLoginNavigationHandled() {
-        _uiState.update { it.copy(loginSucceeded = false) }
+        _uiState.update {
+            it.copy(loginSucceeded = false, requiresGoogleProfileCompletion = false)
+        }
         _authenticatedRole.value = null
     }
 
@@ -117,11 +119,35 @@ class LoginViewModel(
     }
 
     fun onGoogleLoginClick() {
-        googleSignInPending = true
+        googleSignInPending = false
         _uiState.update {
             it.copy(isGoogleLoading = true, errorMessage = null, loginSucceeded = false)
         }
         viewModelScope.launch {
+            val currentUserResult = authRepository.getCurrentUserId()
+            if (currentUserResult.isFailure) {
+                _uiState.update {
+                    it.copy(
+                        isGoogleLoading = false,
+                        errorMessage = "No se pudo validar la sesión actual. Intenta nuevamente."
+                    )
+                }
+                return@launch
+            }
+            if (currentUserResult.getOrNull() != null) {
+                val signOutResult = authRepository.signOut()
+                if (signOutResult.isFailure) {
+                    _uiState.update {
+                        it.copy(
+                            isGoogleLoading = false,
+                            errorMessage = "No se pudo preparar el inicio con Google. Intenta nuevamente."
+                        )
+                    }
+                    return@launch
+                }
+            }
+
+            googleSignInPending = true
             val result = authRepository.signInWithGoogle()
             if (result.isFailure) {
                 googleSignInPending = false
@@ -138,13 +164,23 @@ class LoginViewModel(
         }
     }
 
-    private suspend fun completeLogin(userId: String) {
+    private suspend fun completeLogin(userId: String, isGoogleSignIn: Boolean = false) {
         val profileResult = profileRepository.getProfile(userId)
         val profile = profileResult.getOrNull()
         if (profile != null) {
+            val needsGoogleProfileCompletion = isGoogleSignIn && (
+                profile.location.isNullOrBlank() ||
+                    profile.birthDate.isNullOrBlank() ||
+                    profile.identification.isNullOrBlank()
+                )
             _authenticatedRole.value = profile.role
             _uiState.update {
-                it.copy(isLoading = false, isGoogleLoading = false, loginSucceeded = true)
+                it.copy(
+                    isLoading = false,
+                    isGoogleLoading = false,
+                    loginSucceeded = true,
+                    requiresGoogleProfileCompletion = needsGoogleProfileCompletion
+                )
             }
         } else {
             authRepository.signOut()

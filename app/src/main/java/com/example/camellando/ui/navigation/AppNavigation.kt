@@ -1,6 +1,7 @@
 package com.example.camellando.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,10 @@ fun AppNavigation() {
         factory = authViewModelFactory
     )
     val registerUiState by registerViewModel.uiState.collectAsStateWithLifecycle()
+    val profileSettingsViewModel: ProfileSettingsViewModel = viewModel(
+        factory = authViewModelFactory
+    )
+    val profileSettingsState by profileSettingsViewModel.uiState.collectAsStateWithLifecycle()
     val serviceProfileSetupViewModel: ServiceProfileSetupViewModel = viewModel(
         factory = authViewModelFactory
     )
@@ -52,6 +57,16 @@ fun AppNavigation() {
         }
     }
 
+    LaunchedEffect(profileSettingsState.signedOut) {
+        if (profileSettingsState.signedOut) {
+            navController.navigate(Screen.Login.route) {
+                popUpTo(Screen.Home.route) { inclusive = true }
+                launchSingleTop = true
+            }
+            profileSettingsViewModel.onNavigationHandled()
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = Screen.Login.route
@@ -61,6 +76,13 @@ fun AppNavigation() {
                 loginViewModel = loginViewModel,
                 onNavigateToRegister = {
                     navController.navigate(Screen.Register.route)
+                },
+                onGoogleProfileSetupRequired = {
+                    registerViewModel.startGoogleProfileCompletion()
+                    navController.navigate(Screen.Register.route) {
+                        popUpTo(Screen.Login.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
                 },
                 onLoginSuccess = {
                     navController.navigate(Screen.Home.route) {
@@ -77,6 +99,9 @@ fun AppNavigation() {
             RegisterScreen(
                 viewModel = registerViewModel,
                 onNavigateBack = {
+                    if (registerUiState.isGoogleProfileCompletion) {
+                        registerViewModel.cancelGoogleProfileCompletion()
+                    }
                     navController.popBackStack()
                 },
                 onNavigateToLogin = {
@@ -97,6 +122,12 @@ fun AppNavigation() {
                 },
                 onRegisterProviderSuccess = {
                     navController.navigate(Screen.ServiceProfileSetup.route)
+                },
+                onGoogleProfileCompletionSuccess = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Login.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -108,6 +139,7 @@ fun AppNavigation() {
                 registrationError = registerUiState.errorMessage,
                 registrationSucceeded = registerUiState.registerSucceeded &&
                     registerUiState.successRole == com.example.camellando.data.model.UserRole.PROVIDER,
+                isGoogleProfileCompletion = registerUiState.isGoogleProfileCompletion,
                 onBackClick = {
                     if (!navController.popBackStack()) {
                         navController.navigate(Screen.Register.route)
@@ -115,10 +147,13 @@ fun AppNavigation() {
                 },
                 onRegisterProvider = registerViewModel::registerProvider,
                 onRegistrationFinished = {
+                    val isGoogleProfileCompletion = registerUiState.isGoogleProfileCompletion
                     registerViewModel.onRegistrationNavigationHandled()
-                    navController.navigate(Screen.Login.route) {
+                    navController.navigate(
+                        if (isGoogleProfileCompletion) Screen.Home.route else Screen.Login.route
+                    ) {
                         popUpTo(Screen.Login.route) {
-                            inclusive = false
+                            inclusive = isGoogleProfileCompletion
                         }
                         launchSingleTop = true
                     }
@@ -141,7 +176,10 @@ fun AppNavigation() {
             val providerCvViewModel: ProviderCvViewModel = viewModel(factory = authViewModelFactory)
             ProviderProfileScreen(
                 cvViewModel = providerCvViewModel,
-                onNavigateToPortfolio = { navController.navigate(Screen.ProviderDetail.route) }
+                onNavigateToPortfolio = { navController.navigate(Screen.ProviderDetail.route) },
+                onSignOut = profileSettingsViewModel::signOut,
+                isSigningOut = profileSettingsState.isSigningOut,
+                signOutError = profileSettingsState.errorMessage
             )
         }
 
@@ -197,7 +235,10 @@ fun AppNavigation() {
                             cvViewModel = providerCvViewModel,
                             onNavigateToPortfolio = {
                                 navController.navigate(Screen.ProviderDetail.route)
-                            }
+                            },
+                            onSignOut = profileSettingsViewModel::signOut,
+                            isSigningOut = profileSettingsState.isSigningOut,
+                            signOutError = profileSettingsState.errorMessage
                         )
                         com.example.camellando.ui.components.BottomNavigationBar(navController)
                     }
@@ -208,6 +249,9 @@ fun AppNavigation() {
                         viewModel = profileViewModel,
                         modifier = Modifier.weight(1f),
                         onBack = navigateToHome,
+                        onSignOut = profileSettingsViewModel::signOut,
+                        isSigningOut = profileSettingsState.isSigningOut,
+                        signOutError = profileSettingsState.errorMessage,
                         onViewDetail = {
                             navController.navigate(Screen.ProviderDetail.route)
                         }
@@ -312,6 +356,9 @@ fun AppNavigation() {
             val clientProfileViewModel: ClientProfileViewModel = viewModel(factory = authViewModelFactory)
             ClientProfileScreen(
                 viewModel = clientProfileViewModel,
+                onSignOut = profileSettingsViewModel::signOut,
+                isSigningOut = profileSettingsState.isSigningOut,
+                signOutError = profileSettingsState.errorMessage,
                 onBack = {
                     navController.popBackStack()
                 },

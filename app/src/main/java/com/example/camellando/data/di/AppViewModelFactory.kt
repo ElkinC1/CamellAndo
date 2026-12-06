@@ -10,6 +10,7 @@ import com.example.camellando.ui.auth.RegisterViewModel
 import com.example.camellando.ui.auth.ServiceProfileSetupViewModel
 import com.example.camellando.ui.profile.ProviderCvViewModel
 import com.example.camellando.ui.profile.ClientProfileViewModel
+import com.example.camellando.ui.profile.ProfileSettingsViewModel
 
 /**
  * Factory manual únicamente para ViewModels pendientes de migración.
@@ -28,7 +29,7 @@ class AppViewModelFactory(
                 LoginViewModel(authRepository, profileRepository) as T
 
             modelClass.isAssignableFrom(RegisterViewModel::class.java) ->
-                RegisterViewModel(authRepository) as T
+                RegisterViewModel(authRepository, profileRepository) as T
 
             modelClass.isAssignableFrom(ServiceProfileSetupViewModel::class.java) ->
                 ServiceProfileSetupViewModel() as T
@@ -38,6 +39,9 @@ class AppViewModelFactory(
 
             modelClass.isAssignableFrom(ClientProfileViewModel::class.java) ->
                 ClientProfileViewModel(authRepository, profileRepository) as T
+
+            modelClass.isAssignableFrom(ProfileSettingsViewModel::class.java) ->
+                ProfileSettingsViewModel(authRepository) as T
 
             else -> throw IllegalArgumentException(
                 "ViewModel no registrado en AppViewModelFactory: ${modelClass.name}"

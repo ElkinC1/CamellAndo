@@ -39,7 +39,8 @@ fun RegisterScreen(
     onNavigateBack: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
     onRegisterClientSuccess: (String) -> Unit = {},
-    onRegisterProviderSuccess: () -> Unit = {}
+    onRegisterProviderSuccess: () -> Unit = {},
+    onGoogleProfileCompletionSuccess: () -> Unit = {}
 ) {
     val primaryBlue = Color(0xFF1E60F9)
     val context = LocalContext.current
@@ -83,6 +84,11 @@ fun RegisterScreen(
 
     LaunchedEffect(state.registerSucceeded, state.successRole) {
         if (state.registerSucceeded) {
+            if (state.isGoogleProfileCompletion) {
+                viewModel.onRegistrationNavigationHandled()
+                onGoogleProfileCompletionSuccess()
+                return@LaunchedEffect
+            }
             if (state.requiresEmailConfirmation) {
                 Toast.makeText(
                     context,
@@ -130,11 +136,23 @@ fun RegisterScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "Crear Cuenta",
+                text = if (state.isGoogleProfileCompletion) "Completa tu perfil" else "Crear Cuenta",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF0F172A)
             )
+
+            if (state.isGoogleProfileCompletion) {
+                Text(
+                    text = "Tu cuenta de Google ya está vinculada. Completa estos datos y elige si usarás CamellAndo como cliente o prestador de servicios.",
+                    fontSize = 14.sp,
+                    color = Color(0xFF64748B)
+                )
+            }
+
+            if (state.isProfileLoading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
 
             // Nombres y Apellidos
             Row(
@@ -253,24 +271,25 @@ fun RegisterScreen(
                 )
             )
 
-            // Correo
-            Text("Correo", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
-            OutlinedTextField(
-                value = state.correo,
-                onValueChange = viewModel::onCorreoChanged,
-                placeholder = { Text("ejemplo@correo.com", color = Color(0xFF94A3B8)) },
-                leadingIcon = { Icon(Icons.Default.Mail, contentDescription = null, tint = Color(0xFF94A3B8)) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = Color(0xFFF8FAFC),
-                    focusedContainerColor = Color.White
+            if (!state.isGoogleProfileCompletion) {
+                // Correo
+                Text("Correo", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                OutlinedTextField(
+                    value = state.correo,
+                    onValueChange = viewModel::onCorreoChanged,
+                    placeholder = { Text("ejemplo@correo.com", color = Color(0xFF94A3B8)) },
+                    leadingIcon = { Icon(Icons.Default.Mail, contentDescription = null, tint = Color(0xFF94A3B8)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color(0xFFF8FAFC),
+                        focusedContainerColor = Color.White
+                    )
                 )
-            )
 
             // Contraseña
-            Text("Contraseña", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
-            OutlinedTextField(
+                Text("Contraseña", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                OutlinedTextField(
                 value = state.contrasena,
                 onValueChange = viewModel::onContrasenaChanged,
                 placeholder = { Text("••••••••", color = Color(0xFF94A3B8)) },
@@ -294,8 +313,8 @@ fun RegisterScreen(
             )
 
             // Repetir Contraseña
-            Text("Repetir contraseña", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
-            OutlinedTextField(
+                Text("Repetir contraseña", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                OutlinedTextField(
                 value = state.repetirContrasena,
                 onValueChange = viewModel::onRepetirContrasenaChanged,
                 placeholder = { Text("••••••••", color = Color(0xFF94A3B8)) },
@@ -309,12 +328,14 @@ fun RegisterScreen(
                 )
             )
 
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
 
             // Botón 1: Registrar como cliente
             Button(
                 onClick = viewModel::registerClient,
-                enabled = !state.isLoading,
+                enabled = !state.isLoading && !state.isProfileLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -322,7 +343,15 @@ fun RegisterScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = primaryBlue)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (state.isLoading) "Registrando..." else "Registrar como cliente", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        when {
+                            state.isLoading -> "Guardando..."
+                            state.isGoogleProfileCompletion -> "Continuar como cliente"
+                            else -> "Registrar como cliente"
+                        },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(Icons.Default.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
@@ -333,7 +362,7 @@ fun RegisterScreen(
                 onClick = {
                     if (viewModel.validateCommonFields()) onRegisterProviderSuccess()
                 },
-                enabled = !state.isLoading,
+                enabled = !state.isLoading && !state.isProfileLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -346,7 +375,16 @@ fun RegisterScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.WorkOutline, contentDescription = null, tint = primaryBlue, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (state.isLoading) "Registrando..." else "Registrar como prestador de servicios", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = primaryBlue)
+                    Text(
+                        when {
+                            state.isLoading -> "Guardando..."
+                            state.isGoogleProfileCompletion -> "Continuar como prestador de servicios"
+                            else -> "Registrar como prestador de servicios"
+                        },
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryBlue
+                    )
                 }
             }
 
@@ -361,7 +399,7 @@ fun RegisterScreen(
                 )
             }
 
-            Row(
+            if (!state.isGoogleProfileCompletion) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically

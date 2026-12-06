@@ -13,5 +13,7 @@ data class RegisterUiState(
     val errorMessage: String? = null,
     val registerSucceeded: Boolean = false,
     val successRole: com.example.camellando.data.model.UserRole? = null,
-    val requiresEmailConfirmation: Boolean = false
+    val requiresEmailConfirmation: Boolean = false,
+    val isGoogleProfileCompletion: Boolean = false,
+    val isProfileLoading: Boolean = false
 )
