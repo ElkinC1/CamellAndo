@@ -17,8 +17,9 @@ import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.selectAsFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 
-class SupabaseChatRepository(
+class SupabaseChatRepository @Inject constructor(
     private val supabase: SupabaseClient
 ) : ChatRepository {
 

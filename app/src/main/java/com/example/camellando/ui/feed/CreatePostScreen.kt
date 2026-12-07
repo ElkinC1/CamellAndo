@@ -4,11 +4,13 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,7 +20,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,8 +35,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.camellando.ui.components.FullscreenPhotoViewerDialog
 
 @Composable
 fun CreatePostScreen(
@@ -40,6 +50,19 @@ fun CreatePostScreen(
     onPostCreated: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && !uiState.isLoading) {
+                viewModel.cargarAutor()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     CreatePostContent(
         modifier = modifier,
@@ -91,6 +114,7 @@ fun CreatePostContent(
 
     val scrollState = rememberScrollState()
     val primaryBlue = Color(0xFF1E60F9)
+    var previewPhotoIndex by remember { mutableStateOf<Int?>(null) }
 
     Scaffold(
         modifier = modifier.imePadding(),
@@ -204,7 +228,7 @@ fun CreatePostContent(
                     }
                 }
 
-                // Selector de categoría
+                // Selector de categoría (profesiones del perfil + Otros)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "CATEGORÍA",
@@ -212,22 +236,80 @@ fun CreatePostContent(
                         fontWeight = FontWeight.Bold,
                         color = Color.Gray
                     )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(uiState.categoriasDisponibles) { categoria ->
-                            val isSelected = categoria == uiState.categoria
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onCategoriaChanged(categoria) },
-                                label = { Text(categoria, fontSize = 12.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = primaryBlue,
-                                    selectedLabelColor = Color.White,
-                                    containerColor = Color(0xFFF1F5F9),
-                                    labelColor = Color(0xFF475569)
+
+                    when {
+                        uiState.isLoadingProfile -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = primaryBlue,
+                                    strokeWidth = 2.dp
                                 )
+                                Text(
+                                    text = "Cargando profesiones de tu perfil...",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+                        }
+
+                        !uiState.tieneProfesionesRegistradas -> {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFFEF2F2),
+                                border = BorderStroke(1.dp, Color(0xFFFECACA)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = Color(0xFFDC2626),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = uiState.errorPerfilProfesiones
+                                            ?: "Aún no tienes profesiones registradas en tu perfil. Registra al menos una profesión para poder publicar.",
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF991B1B),
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        else -> {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(uiState.categoriasDisponibles) { categoria ->
+                                    val isSelected = categoria.equals(uiState.categoria, ignoreCase = true)
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = { onCategoriaChanged(categoria) },
+                                        label = { Text(categoria, fontSize = 12.sp) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = primaryBlue,
+                                            selectedLabelColor = Color.White,
+                                            containerColor = Color(0xFFF1F5F9),
+                                            labelColor = Color(0xFF475569)
+                                        )
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Opciones basadas en las profesiones de tu perfil y Otros.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF64748B)
                             )
                         }
                     }
@@ -331,28 +413,40 @@ fun CreatePostContent(
                     }
                 }
 
-                // Previsualización de fotos adjuntas (máx 3)
+                // Previsualización de fotos adjuntas (máx 3) con visor en pantalla completa
                 if (uiState.fotosSeleccionadas.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "FOTOS ADJUNTAS (${uiState.fotosSeleccionadas.size}/3)",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Gray
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "FOTOS ADJUNTAS (${uiState.fotosSeleccionadas.size}/3)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Gray
+                            )
+                            Text(
+                                text = "Toca para ampliar",
+                                fontSize = 11.sp,
+                                color = primaryBlue
+                            )
+                        }
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            items(uiState.fotosSeleccionadas) { uri ->
+                            itemsIndexed(uiState.fotosSeleccionadas) { index, uri ->
                                 Box(modifier = Modifier.size(90.dp)) {
                                     AsyncImage(
                                         model = uri,
-                                        contentDescription = "Foto adjunta",
+                                        contentDescription = "Foto adjunta ${index + 1}",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .clip(RoundedCornerShape(12.dp))
+                                            .clickable { previewPhotoIndex = index }
                                     )
                                     IconButton(
                                         onClick = { onEliminarFoto(uri) },
@@ -436,6 +530,15 @@ fun CreatePostContent(
                 }
             }
         }
+    }
+
+    val activePreviewIndex = previewPhotoIndex
+    if (activePreviewIndex != null && uiState.fotosSeleccionadas.isNotEmpty()) {
+        FullscreenPhotoViewerDialog(
+            photos = uiState.fotosSeleccionadas,
+            initialIndex = activePreviewIndex,
+            onDismiss = { previewPhotoIndex = null }
+        )
     }
 
     if (uiState.mostrarAlertaExito) {

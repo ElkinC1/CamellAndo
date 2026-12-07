@@ -8,8 +8,9 @@ import com.example.camellando.data.repository.ContractReviewRepository
 import com.example.camellando.data.repository.repositorySafeCall
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import javax.inject.Inject
 
-class SupabaseContractReviewRepository(
+class SupabaseContractReviewRepository @Inject constructor(
     private val supabase: SupabaseClient
 ) : ContractReviewRepository {
 

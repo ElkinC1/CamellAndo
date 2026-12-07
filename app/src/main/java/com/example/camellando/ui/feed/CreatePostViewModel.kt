@@ -42,6 +42,7 @@ class CreatePostViewModel @Inject constructor(
         const val MAX_BYTES_POR_FOTO = 1_500_000 // 1.5 MB límite estricto
         const val MAX_DIMENSION_PX = 1080 // Máx 1080 px ancho/alto
         const val JPEG_QUALITY = 75 // Compresión 75%
+        const val CATEGORIA_OTROS = "Otros"
     }
 
     private val _uiState = MutableStateFlow(CreatePostUiState())
@@ -51,22 +52,78 @@ class CreatePostViewModel @Inject constructor(
         cargarAutor()
     }
 
-    private fun cargarAutor() {
+    fun cargarAutor() {
+        _uiState.update { it.copy(isLoadingProfile = true, errorPerfilProfesiones = null) }
         viewModelScope.launch {
-            val userId = authRepository.getCurrentUserId().getOrNull()
-            if (userId != null) {
-                val profile = profileRepository.getProfile(userId).getOrNull()
-                if (profile != null && profile.displayName.isNotBlank()) {
-                    val initial = profile.displayName.trim().first().uppercase()
-                    _uiState.update {
-                        it.copy(
-                            autor = profile.displayName,
-                            autorInicial = initial
-                        )
-                    }
+            val profileResult = withContext(Dispatchers.IO) {
+                val userId = authRepository.getCurrentUserId().getOrNull()
+                if (userId == null) {
+                    return@withContext null to "Inicia sesión para cargar las profesiones de tu perfil."
                 }
+                val profile = profileRepository.getProfile(userId).getOrNull()
+                if (profile == null) {
+                    return@withContext null to "No se pudo cargar tu perfil para validar tus profesiones."
+                }
+                profile to null
+            }
+
+            val (profile, loadError) = profileResult
+            if (profile == null) {
+                _uiState.update {
+                    it.copy(
+                        isLoadingProfile = false,
+                        profesionesPerfil = emptyList(),
+                        categoriasDisponibles = emptyList(),
+                        categoria = "",
+                        errorPerfilProfesiones = loadError
+                    )
+                }
+                return@launch
+            }
+
+            val displayName = profile.displayName.trim().ifBlank { "Usuario" }
+            val initial = displayName.first().uppercase()
+            val profesiones = parsearProfesiones(profile.occupation)
+            val categorias = construirCategoriasPermitidas(profesiones)
+
+            _uiState.update { current ->
+                val categoriaValidaActual = categorias.firstOrNull {
+                    it.equals(current.categoria, ignoreCase = true)
+                }
+                val categoriaSeleccionada = categoriaValidaActual ?: profesiones.firstOrNull().orEmpty()
+                val sinProfesionesMsg = if (profesiones.isEmpty()) {
+                    "Aún no tienes profesiones registradas en tu perfil. Registra al menos una profesión para poder publicar."
+                } else {
+                    null
+                }
+
+                current.copy(
+                    autor = displayName,
+                    autorInicial = initial,
+                    isLoadingProfile = false,
+                    profesionesPerfil = profesiones,
+                    categoriasDisponibles = categorias,
+                    categoria = categoriaSeleccionada,
+                    errorPerfilProfesiones = sinProfesionesMsg
+                )
             }
         }
+    }
+
+    private fun parsearProfesiones(rawOccupation: String?): List<String> {
+        if (rawOccupation.isNullOrBlank()) return emptyList()
+        val seen = HashSet<String>()
+        return rawOccupation
+            .split(Regex("[,;|/\\n]+"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .filter { seen.add(it.lowercase()) }
+    }
+
+    private fun construirCategoriasPermitidas(profesiones: List<String>): List<String> {
+        if (profesiones.isEmpty()) return emptyList()
+        val hasOtros = profesiones.any { it.equals(CATEGORIA_OTROS, ignoreCase = true) }
+        return if (hasOtros) profesiones else profesiones + CATEGORIA_OTROS
     }
 
     fun onTituloChanged(titulo: String) {
@@ -78,7 +135,24 @@ class CreatePostViewModel @Inject constructor(
     }
 
     fun onCategoriaChanged(categoria: String) {
-        _uiState.update { it.copy(categoria = categoria) }
+        _uiState.update { current ->
+            if (!current.tieneProfesionesRegistradas) {
+                current.copy(
+                    mensajeError = "Aún no tienes profesiones registradas en tu perfil. Registra al menos una profesión para publicar."
+                )
+            } else {
+                val match = current.categoriasDisponibles.firstOrNull {
+                    it.equals(categoria, ignoreCase = true)
+                }
+                if (match != null) {
+                    current.copy(categoria = match, mensajeError = null)
+                } else {
+                    current.copy(
+                        mensajeError = "Solo puedes elegir una profesión registrada en tu perfil o la categoría $CATEGORIA_OTROS."
+                    )
+                }
+            }
+        }
     }
 
     fun onPrecioChanged(precio: String) {
@@ -164,7 +238,32 @@ class CreatePostViewModel @Inject constructor(
 
     fun publicar(onSuccess: () -> Unit) {
         val state = _uiState.value
-        if (!state.puedePublicar) {
+        if (state.isLoadingProfile) {
+            _uiState.update {
+                it.copy(mensajeError = "Espera un momento mientras cargamos las profesiones de tu perfil.")
+            }
+            return
+        }
+        if (!state.tieneProfesionesRegistradas) {
+            _uiState.update {
+                it.copy(
+                    mensajeError = "No puedes publicar porque aún no tienes profesiones registradas en tu perfil."
+                )
+            }
+            return
+        }
+        val categoriaMatch = state.categoriasDisponibles.firstOrNull {
+            it.equals(state.categoria, ignoreCase = true)
+        }
+        if (categoriaMatch == null) {
+            _uiState.update {
+                it.copy(
+                    mensajeError = "No puedes publicar en esta categoría porque no pertenece a tus profesiones registradas ni a $CATEGORIA_OTROS."
+                )
+            }
+            return
+        }
+        if (state.titulo.isBlank() && state.descripcion.isBlank() && state.fotosSeleccionadas.isEmpty()) {
             _uiState.update {
                 it.copy(mensajeError = "Debes ingresar un título, descripción o adjuntar fotos.")
             }
@@ -174,12 +273,50 @@ class CreatePostViewModel @Inject constructor(
         _uiState.update { it.copy(isLoading = true, mensajeError = null) }
 
         viewModelScope.launch {
-            val userId = authRepository.getCurrentUserId().getOrNull()
+            val userId = withContext(Dispatchers.IO) {
+                authRepository.getCurrentUserId().getOrNull()
+            }
             if (userId == null) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         mensajeError = "No se encontró sesión de usuario activa. Inicia sesión nuevamente."
+                    )
+                }
+                return@launch
+            }
+
+            // Revalidar contra el perfil en Supabase antes de crear la publicación
+            val freshProfile = withContext(Dispatchers.IO) {
+                profileRepository.getProfile(userId).getOrNull()
+            }
+            val freshProfesiones = parsearProfesiones(freshProfile?.occupation)
+            val freshCategorias = construirCategoriasPermitidas(freshProfesiones)
+            val freshCategoriaPermitida = freshCategorias.firstOrNull {
+                it.equals(categoriaMatch, ignoreCase = true)
+            }
+            if (freshProfesiones.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        profesionesPerfil = emptyList(),
+                        categoriasDisponibles = emptyList(),
+                        categoria = "",
+                        errorPerfilProfesiones = "Aún no tienes profesiones registradas en tu perfil. Registra al menos una profesión para poder publicar.",
+                        mensajeError = "No puedes publicar porque aún no tienes profesiones registradas en tu perfil."
+                    )
+                }
+                return@launch
+            }
+            if (freshCategoriaPermitida == null) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        profesionesPerfil = freshProfesiones,
+                        categoriasDisponibles = freshCategorias,
+                        categoria = freshProfesiones.first(),
+                        errorPerfilProfesiones = null,
+                        mensajeError = "La categoría \"$categoriaMatch\" no está registrada en tu perfil."
                     )
                 }
                 return@launch
@@ -193,13 +330,15 @@ class CreatePostViewModel @Inject constructor(
             val finalDescription = state.descripcion.trim().ifBlank { null }
             val finalTitle = state.titulo.trim().ifBlank { null }
 
-            val postResult = servicePostRepository.createPost(
-                providerId = userId,
-                title = finalTitle,
-                description = finalDescription,
-                category = state.categoria,
-                priceCents = priceCents
-            )
+            val postResult = withContext(Dispatchers.IO) {
+                servicePostRepository.createPost(
+                    providerId = userId,
+                    title = finalTitle,
+                    description = finalDescription,
+                    category = freshCategoriaPermitida,
+                    priceCents = priceCents
+                )
+            }
 
             val createdPost = postResult.getOrNull()
             if (createdPost == null) {

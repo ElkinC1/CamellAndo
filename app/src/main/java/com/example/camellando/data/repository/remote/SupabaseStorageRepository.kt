@@ -6,9 +6,10 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
-class SupabaseStorageRepository(
+class SupabaseStorageRepository @Inject constructor(
     private val supabase: SupabaseClient
 ) : StorageRepository {
 

@@ -14,8 +14,9 @@ import com.example.camellando.data.repository.PortfolioRepository
 import com.example.camellando.data.repository.repositorySafeCall
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import javax.inject.Inject
 
-class SupabasePortfolioRepository(
+class SupabasePortfolioRepository @Inject constructor(
     private val supabase: SupabaseClient
 ) : PortfolioRepository {
 

@@ -9,6 +9,28 @@ data class FotoPostModel(
     val url: String = ""
 )
 
+data class ComentarioModel(
+    val id: String = "",
+    val postId: String = "",
+    val userId: String = "",
+    val autorNombre: String = "Usuario",
+    val autorInicial: String = "U",
+    val contenido: String = "",
+    val parentCommentId: String? = null,
+    val tiempo: String = "",
+    val esPropio: Boolean = false,
+    val likesCount: Int = 0,
+    val esLiked: Boolean = false,
+    val respuestas: List<ComentarioModel> = emptyList()
+)
+
+data class ReaccionUsuarioModel(
+    val userId: String = "",
+    val nombre: String = "Usuario",
+    val inicial: String = "U",
+    val esUsuarioActual: Boolean = false
+)
+
 data class ServicioModel(
     val id: String = "",
     val providerId: String = "",
@@ -33,7 +55,7 @@ data class ServicioModel(
     val likes: Int = 0,
     val esLiked: Boolean = false,
     val comentarios: Int = 0,
-    val comentariosList: List<String> = emptyList(),
+    val comentariosList: List<ComentarioModel> = emptyList(),
     val estaDisponibleHoy: Boolean = true,
     val esGuardado: Boolean = false,
     val esPropia: Boolean = false
@@ -64,8 +86,23 @@ data class HomeUiState(
     val errorMessage: String? = null,
     val mostrarAlertaCreada: Boolean = false,
     val postParaComentarios: ServicioModel? = null,
-    val postIdParaEliminar: String? = null, // Estado centralizado para diálogo de confirmación de eliminación
-    val menuAbiertoPostId: String? = null, // ID de la publicación con menú de opciones abierto
-    val edicionPostState: EditarPostUiState? = null, // Estado del modal de edición de publicación
+    val comentarioDraft: String = "",
+    val comentarioRespondiendoA: ComentarioModel? = null,
+    val comentariosConRespuestasVisibles: Set<String> = emptySet(),
+    val menuAbiertoCommentId: String? = null,
+    val comentarioEditando: ComentarioModel? = null,
+    val comentarioEditDraft: String = "",
+    val isGuardandoEdicionComentario: Boolean = false,
+    val comentarioIdParaEliminar: String? = null,
+    val isCargandoComentarios: Boolean = false,
+    val isEnviandoComentario: Boolean = false,
+    val comentariosError: String? = null,
+    val postParaReacciones: ServicioModel? = null,
+    val listaReaccionesPost: List<ReaccionUsuarioModel> = emptyList(),
+    val isCargandoReacciones: Boolean = false,
+    val reaccionesError: String? = null,
+    val postIdParaEliminar: String? = null,
+    val menuAbiertoPostId: String? = null,
+    val edicionPostState: EditarPostUiState? = null,
     val currentUserId: String? = null
 )

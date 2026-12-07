@@ -5,17 +5,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.example.camellando.data.di.AppContainer
 import com.example.camellando.ui.navigation.AppNavigation
-import io.github.jan.supabase.auth.handleDeeplinks
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.handleDeeplinks
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var supabaseClient: SupabaseClient
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        AppContainer.supabase.handleDeeplinks(intent)
+        supabaseClient.handleDeeplinks(intent)
         setContent {
             MaterialTheme {
                 AppNavigation()
@@ -26,6 +31,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        AppContainer.supabase.handleDeeplinks(intent)
+        supabaseClient.handleDeeplinks(intent)
     }
 }

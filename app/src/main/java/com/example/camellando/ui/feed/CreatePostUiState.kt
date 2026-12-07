@@ -8,10 +8,13 @@ data class CreatePostUiState(
     val esPublico: Boolean = true,
     val titulo: String = "",
     val descripcion: String = "",
-    val categoria: String = "Electricidad",
+    val categoria: String = "",
     val precioEstimado: String = "", // Opcional en dólares
     val tipoTarifa: String = "Por trabajo", // Por trabajo, Por hora, Por cita
-    val categoriasDisponibles: List<String> = listOf("Electricidad", "Plomería", "Limpieza", "Pintura", "Construcción", "Otros"),
+    val profesionesPerfil: List<String> = emptyList(),
+    val categoriasDisponibles: List<String> = emptyList(),
+    val isLoadingProfile: Boolean = true,
+    val errorPerfilProfesiones: String? = null,
     val tiposTarifaDisponibles: List<String> = listOf("Por trabajo", "Por hora", "Por cita"),
     val fotosSeleccionadas: List<Uri> = emptyList(),
     val estadoPublicacion: String = "Borrador",
@@ -20,6 +23,18 @@ data class CreatePostUiState(
     val publicacionExitosa: Boolean = false,
     val mostrarAlertaExito: Boolean = false
 ) {
+    val tieneProfesionesRegistradas: Boolean
+        get() = profesionesPerfil.isNotEmpty()
+
+    val categoriaPermitida: Boolean
+        get() = tieneProfesionesRegistradas &&
+            categoria.isNotBlank() &&
+            categoriasDisponibles.any { it.equals(categoria, ignoreCase = true) }
+
     val puedePublicar: Boolean
-        get() = (titulo.isNotBlank() || descripcion.isNotBlank() || fotosSeleccionadas.isNotEmpty()) && !isLoading
+        get() = !isLoading &&
+            !isLoadingProfile &&
+            tieneProfesionesRegistradas &&
+            categoriaPermitida &&
+            (titulo.isNotBlank() || descripcion.isNotBlank() || fotosSeleccionadas.isNotEmpty())
 }

@@ -8,8 +8,9 @@ import com.example.camellando.data.repository.UserReportRepository
 import com.example.camellando.data.repository.repositorySafeCall
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import javax.inject.Inject
 
-class SupabaseUserReportRepository(
+class SupabaseUserReportRepository @Inject constructor(
     private val supabase: SupabaseClient
 ) : UserReportRepository {
 

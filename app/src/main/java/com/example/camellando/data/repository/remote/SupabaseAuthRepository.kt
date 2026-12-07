@@ -12,8 +12,9 @@ import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 
-class SupabaseAuthRepository(
+class SupabaseAuthRepository @Inject constructor(
     private val supabase: SupabaseClient
 ) : AuthRepository {
 

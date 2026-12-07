@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ProfileRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class ClientProfileUiState(
     val isLoading: Boolean = true,
@@ -16,7 +18,8 @@ data class ClientProfileUiState(
     val errorMessage: String? = null
 )
 
-class ClientProfileViewModel(
+@HiltViewModel
+class ClientProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository
 ) : ViewModel() {

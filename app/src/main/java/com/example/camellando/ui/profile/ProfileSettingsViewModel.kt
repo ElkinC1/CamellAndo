@@ -3,10 +3,12 @@ package com.example.camellando.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.camellando.data.repository.AuthRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class ProfileSettingsUiState(
     val isSigningOut: Boolean = false,
@@ -14,7 +16,8 @@ data class ProfileSettingsUiState(
     val errorMessage: String? = null
 )
 
-class ProfileSettingsViewModel(
+@HiltViewModel
+class ProfileSettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository
 ) : ViewModel() {
 

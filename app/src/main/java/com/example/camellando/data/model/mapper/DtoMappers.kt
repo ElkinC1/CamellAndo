@@ -1,12 +1,18 @@
 package com.example.camellando.data.model.mapper
 
 import com.example.camellando.data.model.AccountStatus
+import com.example.camellando.data.model.PostComment
+import com.example.camellando.data.model.PostCommentLike
 import com.example.camellando.data.model.PostImage
+import com.example.camellando.data.model.PostLike
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.model.ServicePost
 import com.example.camellando.data.model.ServicePostStatus
 import com.example.camellando.data.model.UserRole
+import com.example.camellando.data.model.dto.PostCommentDto
+import com.example.camellando.data.model.dto.PostCommentLikeDto
 import com.example.camellando.data.model.dto.PostImageDto
+import com.example.camellando.data.model.dto.PostLikeDto
 import com.example.camellando.data.model.dto.ProfileDto
 import com.example.camellando.data.model.dto.ServicePostDto
 import kotlin.math.roundToLong
@@ -73,6 +79,32 @@ fun PostImageDto.toDomain(): PostImage =
         postId = postId,
         storagePath = storagePath,
         position = position,
+        createdAt = createdAt
+    )
+
+fun PostLikeDto.toDomain(): PostLike =
+    PostLike(
+        id = id,
+        postId = postId,
+        userId = userId,
+        createdAt = createdAt
+    )
+
+fun PostCommentDto.toDomain(): PostComment =
+    PostComment(
+        id = id,
+        postId = postId,
+        userId = userId,
+        parentCommentId = parentCommentId,
+        content = content,
+        createdAt = createdAt
+    )
+
+fun PostCommentLikeDto.toDomain(): PostCommentLike =
+    PostCommentLike(
+        id = id,
+        commentId = commentId,
+        userId = userId,
         createdAt = createdAt
     )
 

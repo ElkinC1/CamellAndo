@@ -35,14 +35,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun CounterOfferReceivedDialog(
     modifier: Modifier = Modifier,
     contraoferta: ContraOfertaDetalleModel? = null,
-    viewModel: CounterOfferReceivedViewModel = viewModel(),
+    viewModel: CounterOfferReceivedViewModel = hiltViewModel(),
     onDismiss: () -> Unit = {},
     onAceptarContraoferta: () -> Unit = {},
     onContraoferta: () -> Unit = {},

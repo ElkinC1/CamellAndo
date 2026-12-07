@@ -10,8 +10,9 @@ import com.example.camellando.data.repository.repositorySafeCall
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import java.time.Instant
+import javax.inject.Inject
 
-class SupabaseServiceContractRepository(
+class SupabaseServiceContractRepository @Inject constructor(
     private val supabase: SupabaseClient
 ) : ServiceContractRepository {
 

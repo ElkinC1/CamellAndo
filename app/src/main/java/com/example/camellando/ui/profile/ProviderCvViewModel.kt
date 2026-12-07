@@ -8,11 +8,13 @@ import com.example.camellando.data.model.Profile
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.StorageRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import javax.inject.Inject
 
 data class ProviderCvUiState(
     val isLoading: Boolean = true,
@@ -25,7 +27,8 @@ data class ProviderCvUiState(
     val cvUrl: String? = null
 )
 
-class ProviderCvViewModel(
+@HiltViewModel
+class ProviderCvViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
     private val storageRepository: StorageRepository

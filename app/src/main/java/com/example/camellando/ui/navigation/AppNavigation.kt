@@ -2,7 +2,6 @@ package com.example.camellando.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,13 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.camellando.data.di.AppContainer
-import com.example.camellando.data.di.AppViewModelFactory
 import com.example.camellando.ui.auth.*
 import com.example.camellando.ui.chat.*
 import com.example.camellando.ui.feed.*
@@ -27,27 +24,12 @@ import com.example.camellando.ui.search.*
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
-    val authViewModelFactory = remember {
-        AppViewModelFactory(
-            AppContainer.authRepository,
-            AppContainer.profileRepository,
-            AppContainer.storageRepository
-        )
-    }
-    val loginViewModel: LoginViewModel = viewModel(
-        factory = authViewModelFactory
-    )
-    val registerViewModel: RegisterViewModel = viewModel(
-        factory = authViewModelFactory
-    )
+    val loginViewModel: LoginViewModel = hiltViewModel()
+    val registerViewModel: RegisterViewModel = hiltViewModel()
     val registerUiState by registerViewModel.uiState.collectAsStateWithLifecycle()
-    val profileSettingsViewModel: ProfileSettingsViewModel = viewModel(
-        factory = authViewModelFactory
-    )
+    val profileSettingsViewModel: ProfileSettingsViewModel = hiltViewModel()
     val profileSettingsState by profileSettingsViewModel.uiState.collectAsStateWithLifecycle()
-    val serviceProfileSetupViewModel: ServiceProfileSetupViewModel = viewModel(
-        factory = authViewModelFactory
-    )
+    val serviceProfileSetupViewModel: ServiceProfileSetupViewModel = hiltViewModel()
     val navigateToHome: () -> Unit = {
         navController.navigate(Screen.Home.route) {
             popUpTo(Screen.Home.route) {
@@ -173,7 +155,7 @@ fun AppNavigation() {
         }
 
         composable(Screen.ProviderProfile.route) {
-            val providerCvViewModel: ProviderCvViewModel = viewModel(factory = authViewModelFactory)
+            val providerCvViewModel: ProviderCvViewModel = hiltViewModel()
             ProviderProfileScreen(
                 cvViewModel = providerCvViewModel,
                 onNavigateToPortfolio = { navController.navigate(Screen.ProviderDetail.route) },
@@ -216,7 +198,7 @@ fun AppNavigation() {
         }
 
         composable(Screen.MyProfile.route) {
-            val profileViewModel: ClientProfileViewModel = viewModel(factory = authViewModelFactory)
+            val profileViewModel: ClientProfileViewModel = hiltViewModel()
             val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
 
             when {
@@ -228,7 +210,7 @@ fun AppNavigation() {
                 }
 
                 profileState.profile?.role == com.example.camellando.data.model.UserRole.PROVIDER -> {
-                    val providerCvViewModel: ProviderCvViewModel = viewModel(factory = authViewModelFactory)
+                    val providerCvViewModel: ProviderCvViewModel = hiltViewModel()
                     Column(Modifier.fillMaxSize()) {
                         ProviderProfileScreen(
                             modifier = Modifier.weight(1f),
@@ -353,7 +335,7 @@ fun AppNavigation() {
         }
 
         composable(Screen.ClientProfile.route) {
-            val clientProfileViewModel: ClientProfileViewModel = viewModel(factory = authViewModelFactory)
+            val clientProfileViewModel: ClientProfileViewModel = hiltViewModel()
             ClientProfileScreen(
                 viewModel = clientProfileViewModel,
                 onSignOut = profileSettingsViewModel::signOut,

@@ -13,8 +13,9 @@ import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.selectAsFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 
-class SupabaseNotificationRepository(
+class SupabaseNotificationRepository @Inject constructor(
     private val supabase: SupabaseClient
 ) : NotificationRepository {
 

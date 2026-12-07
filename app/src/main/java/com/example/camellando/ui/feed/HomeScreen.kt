@@ -1,14 +1,17 @@
 package com.example.camellando.ui.feed
 
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,20 +24,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QuestionAnswer
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -44,8 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.example.camellando.ui.components.BottomNavigationBar
+import com.example.camellando.ui.components.FullscreenPhotoViewerDialog
 import com.example.camellando.ui.navigation.Screen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,9 +114,26 @@ fun HomeScreen(
         onCategoriaSelected = viewModel::onCategoriaSelected,
         onToggleGuardar = viewModel::toggleGuardarServicio,
         onToggleLike = viewModel::toggleLikeServicio,
+        onDoubleTapLike = viewModel::darLikePorDobleToque,
+        onOpenReacciones = viewModel::abrirReaccionesPost,
+        onCerrarReacciones = viewModel::cerrarReaccionesPost,
         onOpenComments = viewModel::abrirComentarios,
         onCerrarComentarios = viewModel::cerrarComentarios,
-        onAgregarComentario = viewModel::agregarComentario,
+        onComentarioDraftChanged = viewModel::onComentarioDraftChanged,
+        onIniciarRespuestaComentario = viewModel::iniciarRespuestaComentario,
+        onCancelarRespuestaComentario = viewModel::cancelarRespuestaComentario,
+        onEnviarComentario = viewModel::enviarComentario,
+        onToggleRespuestasComentario = viewModel::toggleRespuestasVisibles,
+        onToggleLikeComentario = viewModel::toggleLikeComentario,
+        onAbrirMenuComentario = viewModel::abrirMenuComentario,
+        onCerrarMenuComentario = viewModel::cerrarMenuComentario,
+        onIniciarEdicionComentario = viewModel::iniciarEdicionComentario,
+        onComentarioEditDraftChanged = viewModel::onComentarioEditDraftChanged,
+        onGuardarEdicionComentario = viewModel::guardarEdicionComentario,
+        onCancelarEdicionComentario = viewModel::cancelarEdicionComentario,
+        onSolicitarEliminarComentario = viewModel::solicitarEliminarComentario,
+        onConfirmarEliminarComentario = viewModel::confirmarEliminarComentario,
+        onCancelarEliminarComentario = viewModel::cancelarEliminarComentario,
         onOpenMenu = viewModel::abrirMenuOpciones,
         onDismissMenu = viewModel::cerrarMenuOpciones,
         onEditarPublicacion = viewModel::iniciarEdicion,
@@ -150,9 +173,26 @@ private fun HomeContent(
     onCategoriaSelected: (String) -> Unit,
     onToggleGuardar: (String) -> Unit,
     onToggleLike: (String) -> Unit = {},
+    onDoubleTapLike: (String) -> Unit = {},
+    onOpenReacciones: (ServicioModel) -> Unit = {},
+    onCerrarReacciones: () -> Unit = {},
     onOpenComments: (ServicioModel) -> Unit = {},
     onCerrarComentarios: () -> Unit = {},
-    onAgregarComentario: (String, String) -> Unit = { _, _ -> },
+    onComentarioDraftChanged: (String) -> Unit = {},
+    onIniciarRespuestaComentario: (ComentarioModel) -> Unit = {},
+    onCancelarRespuestaComentario: () -> Unit = {},
+    onEnviarComentario: () -> Unit = {},
+    onToggleRespuestasComentario: (String) -> Unit = {},
+    onToggleLikeComentario: (String) -> Unit = {},
+    onAbrirMenuComentario: (String) -> Unit = {},
+    onCerrarMenuComentario: () -> Unit = {},
+    onIniciarEdicionComentario: (ComentarioModel) -> Unit = {},
+    onComentarioEditDraftChanged: (String) -> Unit = {},
+    onGuardarEdicionComentario: () -> Unit = {},
+    onCancelarEdicionComentario: () -> Unit = {},
+    onSolicitarEliminarComentario: (String) -> Unit = {},
+    onConfirmarEliminarComentario: () -> Unit = {},
+    onCancelarEliminarComentario: () -> Unit = {},
     onOpenMenu: (String) -> Unit = {},
     onDismissMenu: () -> Unit = {},
     onEditarPublicacion: (String) -> Unit = {},
@@ -181,6 +221,7 @@ private fun HomeContent(
     onDismissAlerta: () -> Unit = {}
 ) {
     val primaryBlue = Color(0xFF1E60F9)
+    var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
 
     val publicacionesFiltradas = remember(
         uiState.pestañaSeleccionada,
@@ -434,6 +475,11 @@ private fun HomeContent(
                                 onClick = { onNavigateToDetail(servicio.id) },
                                 onToggleGuardar = { onToggleGuardar(servicio.id) },
                                 onToggleLike = { onToggleLike(servicio.id) },
+                                onDoubleTapLike = { onDoubleTapLike(servicio.id) },
+                                onOpenPhotoViewer = { photos, index ->
+                                    photoViewerState = photos to index
+                                },
+                                onOpenReacciones = { onOpenReacciones(servicio) },
                                 onOpenComments = { onOpenComments(servicio) },
                                 onOpenMenu = { onOpenMenu(servicio.id) },
                                 onDismissMenu = onDismissMenu,
@@ -502,23 +548,95 @@ private fun HomeContent(
             )
         }
 
-        // Diálogo para comentarios locales
+        // Diálogo para ver la lista de personas que reaccionaron a la publicación
+        if (uiState.postParaReacciones != null) {
+            ReaccionesPostDialog(
+                post = uiState.postParaReacciones,
+                reacciones = uiState.listaReaccionesPost,
+                isCargando = uiState.isCargandoReacciones,
+                errorMessage = uiState.reaccionesError,
+                onDismiss = onCerrarReacciones
+            )
+        }
+
+        // Diálogo para comentarios y respuestas compartidas en Supabase
         if (uiState.postParaComentarios != null) {
             ComentariosDialog(
                 post = uiState.postParaComentarios,
-                onDismiss = onCerrarComentarios,
-                onAgregarComentario = { comentario ->
-                    onAgregarComentario(uiState.postParaComentarios.id, comentario)
-                }
+                comentarioDraft = uiState.comentarioDraft,
+                respondiendoA = uiState.comentarioRespondiendoA,
+                respuestasVisiblesIds = uiState.comentariosConRespuestasVisibles,
+                menuAbiertoCommentId = uiState.menuAbiertoCommentId,
+                comentarioEditando = uiState.comentarioEditando,
+                comentarioEditDraft = uiState.comentarioEditDraft,
+                isGuardandoEdicion = uiState.isGuardandoEdicionComentario,
+                isCargando = uiState.isCargandoComentarios,
+                isEnviando = uiState.isEnviandoComentario,
+                errorMessage = uiState.comentariosError,
+                onDraftChanged = onComentarioDraftChanged,
+                onResponder = onIniciarRespuestaComentario,
+                onCancelarRespuesta = onCancelarRespuestaComentario,
+                onEnviar = onEnviarComentario,
+                onToggleRespuestas = onToggleRespuestasComentario,
+                onToggleLikeComentario = onToggleLikeComentario,
+                onAbrirMenuComentario = onAbrirMenuComentario,
+                onCerrarMenuComentario = onCerrarMenuComentario,
+                onIniciarEdicionComentario = onIniciarEdicionComentario,
+                onEditDraftChanged = onComentarioEditDraftChanged,
+                onGuardarEdicionComentario = onGuardarEdicionComentario,
+                onCancelarEdicionComentario = onCancelarEdicionComentario,
+                onSolicitarEliminarComentario = onSolicitarEliminarComentario,
+                onDismiss = onCerrarComentarios
+            )
+        }
+
+        // Diálogo centralizado para confirmar eliminación de comentario propio
+        if (uiState.comentarioIdParaEliminar != null) {
+            AlertDialog(
+                onDismissRequest = onCancelarEliminarComentario,
+                title = {
+                    Text(
+                        text = "Eliminar comentario",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = Color(0xFF0F172A)
+                    )
+                },
+                text = {
+                    Text(
+                        text = "¿Deseas eliminar este comentario? Esta acción no se puede deshacer.",
+                        fontSize = 14.sp,
+                        color = Color(0xFF475569)
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = onConfirmarEliminarComentario,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                    ) {
+                        Text("Eliminar", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onCancelarEliminarComentario) {
+                        Text("Cancelar", color = Color.Gray)
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                containerColor = Color.White
+            )
+        }
+
+        val activeViewer = photoViewerState
+        if (activeViewer != null && activeViewer.first.isNotEmpty()) {
+            FullscreenPhotoViewerDialog(
+                photos = activeViewer.first,
+                initialIndex = activeViewer.second,
+                onDismiss = { photoViewerState = null }
             )
         }
 
         if (uiState.mostrarAlertaCreada) {
-            val context = LocalContext.current
-            LaunchedEffect(Unit) {
-                Toast.makeText(context, "Publicación creada con éxito", Toast.LENGTH_SHORT).show()
-            }
-
             AlertDialog(
                 onDismissRequest = onDismissAlerta,
                 title = {
@@ -559,6 +677,9 @@ private fun TarjetaServicioFeed(
     onClick: () -> Unit,
     onToggleGuardar: () -> Unit,
     onToggleLike: () -> Unit,
+    onDoubleTapLike: () -> Unit = {},
+    onOpenPhotoViewer: (List<Any>, Int) -> Unit = { _, _ -> },
+    onOpenReacciones: () -> Unit = {},
     onOpenComments: () -> Unit,
     onOpenMenu: () -> Unit = {},
     onDismissMenu: () -> Unit = {},
@@ -567,6 +688,15 @@ private fun TarjetaServicioFeed(
     onNavigateToProviderProfile: () -> Unit
 ) {
     val primaryBlue = Color(0xFF1E60F9)
+    var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
+    var showDoubleTapHeart by remember(servicio.id) { mutableStateOf(false) }
+
+    LaunchedEffect(showDoubleTapHeart) {
+        if (showDoubleTapHeart) {
+            kotlinx.coroutines.delay(650)
+            showDoubleTapHeart = false
+        }
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -751,7 +881,7 @@ private fun TarjetaServicioFeed(
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            // Imagen(es) de la publicación
+            // Imagen(es) de la publicación con soporte para deslizar múltiples fotos y doble toque para dar like
             if (servicio.imagenesUrls.isNotEmpty()) {
                 val pagerState = rememberPagerState { servicio.imagenesUrls.size }
                 Box(
@@ -760,6 +890,17 @@ private fun TarjetaServicioFeed(
                         .height(210.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFFE2E8F0))
+                        .pointerInput(servicio.id) {
+                            detectTapGestures(
+                                onTap = {
+                                    onOpenPhotoViewer(servicio.imagenesUrls, pagerState.currentPage)
+                                },
+                                onDoubleTap = {
+                                    showDoubleTapHeart = true
+                                    onDoubleTapLike()
+                                }
+                            )
+                        }
                 ) {
                     if (servicio.imagenesUrls.size > 1) {
                         HorizontalPager(
@@ -772,6 +913,26 @@ private fun TarjetaServicioFeed(
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            repeat(servicio.imagenesUrls.size) { index ->
+                                val active = pagerState.currentPage == index
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (active) 8.dp else 6.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (active) Color.White else Color.White.copy(alpha = 0.5f)
+                                        )
+                                )
+                            }
                         }
 
                         Surface(
@@ -811,6 +972,20 @@ private fun TarjetaServicioFeed(
                             )
                         }
                     }
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showDoubleTapHeart,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.align(Alignment.Center)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Favorite,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(64.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             } else if (servicio.imagenUri != null) {
@@ -820,6 +995,17 @@ private fun TarjetaServicioFeed(
                         .height(210.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFFE2E8F0))
+                        .pointerInput(servicio.id) {
+                            detectTapGestures(
+                                onTap = {
+                                    onOpenPhotoViewer(listOf(servicio.imagenUri), 0)
+                                },
+                                onDoubleTap = {
+                                    showDoubleTapHeart = true
+                                    onDoubleTapLike()
+                                }
+                            )
+                        }
                 ) {
                     AsyncImage(
                         model = servicio.imagenUri,
@@ -842,6 +1028,20 @@ private fun TarjetaServicioFeed(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showDoubleTapHeart,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.align(Alignment.Center)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Favorite,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(64.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             } else if (servicio.imagenResId != null) {
@@ -851,6 +1051,17 @@ private fun TarjetaServicioFeed(
                         .height(210.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFFE2E8F0))
+                        .pointerInput(servicio.id) {
+                            detectTapGestures(
+                                onTap = {
+                                    onOpenPhotoViewer(listOf(servicio.imagenResId), 0)
+                                },
+                                onDoubleTap = {
+                                    showDoubleTapHeart = true
+                                    onDoubleTapLike()
+                                }
+                            )
+                        }
                 ) {
                     Image(
                         painter = painterResource(id = servicio.imagenResId),
@@ -858,6 +1069,20 @@ private fun TarjetaServicioFeed(
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showDoubleTapHeart,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.align(Alignment.Center)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Favorite,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(64.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -872,7 +1097,7 @@ private fun TarjetaServicioFeed(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Reacciones locales (DataStore) y disponibilidad
+            // Reacciones compartidas (post_likes / post_comments) y disponibilidad
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -880,26 +1105,31 @@ private fun TarjetaServicioFeed(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onToggleLike() }
-                            .padding(4.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = if (servicio.esLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
-                            contentDescription = "Me gusta",
-                            tint = if (servicio.esLiked) primaryBlue else Color(0xFF94A3B8),
-                            modifier = Modifier.size(18.dp)
-                        )
-
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onToggleLike() }
+                                .padding(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (servicio.esLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                                contentDescription = "Me gusta",
+                                tint = if (servicio.esLiked) primaryBlue else Color(0xFF94A3B8),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
 
                         Text(
-                            servicio.likes.toString(),
+                            text = if (servicio.likes == 1) "1 me gusta" else "${servicio.likes} me gusta",
                             fontSize = 12.sp,
-                            fontWeight = if (servicio.esLiked) FontWeight.Bold else FontWeight.Normal,
-                            color = if (servicio.esLiked) primaryBlue else Color(0xFF64748B)
+                            fontWeight = if (servicio.esLiked) FontWeight.Bold else FontWeight.Medium,
+                            color = if (servicio.esLiked) primaryBlue else Color(0xFF64748B),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onOpenReacciones() }
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
                         )
                     }
 
@@ -977,13 +1207,16 @@ private fun TarjetaServicioFeed(
 }
 
 @Composable
-private fun ComentariosDialog(
+private fun ReaccionesPostDialog(
     post: ServicioModel,
-    onDismiss: () -> Unit,
-    onAgregarComentario: (String) -> Unit
+    reacciones: List<ReaccionUsuarioModel>,
+    isCargando: Boolean,
+    errorMessage: String?,
+    onDismiss: () -> Unit
 ) {
-    var nuevoComentario by remember { mutableStateOf("") }
     val primaryBlue = Color(0xFF1E60F9)
+    var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
+    val countLabel = if (isCargando) post.likes else reacciones.size
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -994,7 +1227,153 @@ private fun ComentariosDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Comentarios",
+                    text = "Reacciones ($countLabel)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = Color(0xFF0F172A)
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.Gray)
+                }
+            }
+        },
+        text = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 120.dp, max = 340.dp)
+            ) {
+                when {
+                    isCargando -> {
+                        CircularProgressIndicator(
+                            color = primaryBlue,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .align(Alignment.Center)
+                        )
+                    }
+
+                    errorMessage != null -> {
+                        Text(
+                            text = errorMessage,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 13.sp,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+
+                    reacciones.isEmpty() -> {
+                        Text(
+                            text = "Aún no hay reacciones en esta publicación.",
+                            color = Color.Gray,
+                            fontSize = 13.sp,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(reacciones, key = { it.userId }) { usuario ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFFF8FAFC),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .background(primaryBlue.copy(alpha = 0.14f), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = usuario.inicial,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryBlue
+                                            )
+                                        }
+
+                                        Text(
+                                            text = if (usuario.esUsuarioActual) {
+                                                "${usuario.nombre} (Tú)"
+                                            } else {
+                                                usuario.nombre
+                                            },
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF0F172A),
+                                            modifier = Modifier.weight(1f)
+                                        )
+
+                                        Icon(
+                                            imageVector = Icons.Filled.ThumbUp,
+                                            contentDescription = null,
+                                            tint = primaryBlue,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        shape = RoundedCornerShape(16.dp),
+        containerColor = Color.White
+    )
+}
+
+@Composable
+private fun ComentariosDialog(
+    post: ServicioModel,
+    comentarioDraft: String,
+    respondiendoA: ComentarioModel?,
+    respuestasVisiblesIds: Set<String>,
+    menuAbiertoCommentId: String?,
+    comentarioEditando: ComentarioModel?,
+    comentarioEditDraft: String,
+    isGuardandoEdicion: Boolean,
+    isCargando: Boolean,
+    isEnviando: Boolean,
+    errorMessage: String?,
+    onDraftChanged: (String) -> Unit,
+    onResponder: (ComentarioModel) -> Unit,
+    onCancelarRespuesta: () -> Unit,
+    onEnviar: () -> Unit,
+    onToggleRespuestas: (String) -> Unit,
+    onToggleLikeComentario: (String) -> Unit,
+    onAbrirMenuComentario: (String) -> Unit,
+    onCerrarMenuComentario: () -> Unit,
+    onIniciarEdicionComentario: (ComentarioModel) -> Unit,
+    onEditDraftChanged: (String) -> Unit,
+    onGuardarEdicionComentario: () -> Unit,
+    onCancelarEdicionComentario: () -> Unit,
+    onSolicitarEliminarComentario: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val primaryBlue = Color(0xFF1E60F9)
+    var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Comentarios (${post.comentarios})",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                     color = Color(0xFF0F172A)
@@ -1008,9 +1387,21 @@ private fun ComentariosDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 350.dp)
+                    .heightIn(max = 410.dp)
             ) {
-                if (post.comentariosList.isEmpty()) {
+                if (isCargando && post.comentariosList.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = primaryBlue,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                } else if (post.comentariosList.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1028,26 +1419,151 @@ private fun ComentariosDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(post.comentariosList) { comentario ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFF1F5F9),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = comentario,
-                                    fontSize = 13.sp,
-                                    color = Color(0xFF1E293B),
-                                    modifier = Modifier.padding(10.dp)
+                        items(post.comentariosList, key = { it.id }) { comentario ->
+                            val respuestasVisibles = comentario.id in respuestasVisiblesIds
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ComentarioItemCard(
+                                    comentario = comentario,
+                                    esRespuesta = false,
+                                    isMenuExpanded = menuAbiertoCommentId == comentario.id,
+                                    isEditing = comentarioEditando?.id == comentario.id,
+                                    editDraft = comentarioEditDraft,
+                                    isGuardandoEdicion = isGuardandoEdicion,
+                                    onEditDraftChanged = onEditDraftChanged,
+                                    onGuardarEdicion = onGuardarEdicionComentario,
+                                    onCancelarEdicion = onCancelarEdicionComentario,
+                                    onOpenMenu = { onAbrirMenuComentario(comentario.id) },
+                                    onDismissMenu = onCerrarMenuComentario,
+                                    onEditar = { onIniciarEdicionComentario(comentario) },
+                                    onEliminar = { onSolicitarEliminarComentario(comentario.id) },
+                                    onToggleLike = { onToggleLikeComentario(comentario.id) },
+                                    onResponder = { onResponder(comentario) }
                                 )
+
+                                // Respuestas ocultas por defecto (estilo Instagram)
+                                if (comentario.respuestas.isNotEmpty()) {
+                                    if (!respuestasVisibles) {
+                                        val count = comentario.respuestas.size
+                                        val label = if (count == 1) "Ver 1 respuesta" else "Ver $count respuestas"
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(start = 24.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .clickable { onToggleRespuestas(comentario.id) }
+                                                .padding(vertical = 2.dp, horizontal = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(18.dp)
+                                                    .height(1.dp)
+                                                    .background(Color(0xFF94A3B8))
+                                            )
+                                            Text(
+                                                text = label,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF64748B)
+                                            )
+                                        }
+                                    } else {
+                                        comentario.respuestas.forEach { respuesta ->
+                                            ComentarioItemCard(
+                                                comentario = respuesta,
+                                                esRespuesta = true,
+                                                isMenuExpanded = menuAbiertoCommentId == respuesta.id,
+                                                isEditing = comentarioEditando?.id == respuesta.id,
+                                                editDraft = comentarioEditDraft,
+                                                isGuardandoEdicion = isGuardandoEdicion,
+                                                onEditDraftChanged = onEditDraftChanged,
+                                                onGuardarEdicion = onGuardarEdicionComentario,
+                                                onCancelarEdicion = onCancelarEdicionComentario,
+                                                onOpenMenu = { onAbrirMenuComentario(respuesta.id) },
+                                                onDismissMenu = onCerrarMenuComentario,
+                                                onEditar = { onIniciarEdicionComentario(respuesta) },
+                                                onEliminar = { onSolicitarEliminarComentario(respuesta.id) },
+                                                onToggleLike = { onToggleLikeComentario(respuesta.id) },
+                                                onResponder = { onResponder(respuesta) }
+                                            )
+                                        }
+
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(start = 24.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .clickable { onToggleRespuestas(comentario.id) }
+                                                .padding(vertical = 2.dp, horizontal = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(18.dp)
+                                                    .height(1.dp)
+                                                    .background(Color(0xFF94A3B8))
+                                            )
+                                            Text(
+                                                text = "Ocultar respuestas",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF64748B)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                if (errorMessage != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                if (respondiendoA != null) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFEFF6FF),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Respondiendo a ${respondiendoA.autorNombre}",
+                                fontSize = 12.sp,
+                                color = primaryBlue,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = onCancelarRespuesta,
+                                modifier = Modifier.size(20.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Cancelar respuesta",
+                                    tint = primaryBlue,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1055,29 +1571,46 @@ private fun ComentariosDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(
-                        value = nuevoComentario,
-                        onValueChange = { nuevoComentario = it },
-                        placeholder = { Text("Escribe un comentario...", fontSize = 13.sp) },
+                        value = comentarioDraft,
+                        onValueChange = onDraftChanged,
+                        placeholder = {
+                            Text(
+                                text = if (respondiendoA != null) {
+                                    "Escribe una respuesta..."
+                                } else {
+                                    "Escribe un comentario..."
+                                },
+                                fontSize = 13.sp
+                            )
+                        },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
+                        enabled = !isEnviando,
                         shape = RoundedCornerShape(12.dp)
                     )
 
                     IconButton(
-                        onClick = {
-                            if (nuevoComentario.isNotBlank()) {
-                                onAgregarComentario(nuevoComentario)
-                                nuevoComentario = ""
-                            }
-                        },
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = primaryBlue)
-                    ) {
-                        Icon(
-                            Icons.Default.Send,
-                            contentDescription = "Enviar",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                        onClick = onEnviar,
+                        enabled = comentarioDraft.isNotBlank() && !isEnviando,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = primaryBlue,
+                            disabledContainerColor = Color(0xFF93C5FD)
                         )
+                    ) {
+                        if (isEnviando) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "Enviar",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1086,6 +1619,214 @@ private fun ComentariosDialog(
         shape = RoundedCornerShape(16.dp),
         containerColor = Color.White
     )
+}
+
+@Composable
+private fun ComentarioItemCard(
+    comentario: ComentarioModel,
+    esRespuesta: Boolean,
+    isMenuExpanded: Boolean,
+    isEditing: Boolean,
+    editDraft: String,
+    isGuardandoEdicion: Boolean,
+    onEditDraftChanged: (String) -> Unit,
+    onGuardarEdicion: () -> Unit,
+    onCancelarEdicion: () -> Unit,
+    onOpenMenu: () -> Unit,
+    onDismissMenu: () -> Unit,
+    onEditar: () -> Unit,
+    onEliminar: () -> Unit,
+    onToggleLike: () -> Unit,
+    onResponder: () -> Unit
+) {
+    val primaryBlue = Color(0xFF1E60F9)
+    var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
+    val likeColor = Color(0xFFEF4444)
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (esRespuesta) Color(0xFFF8FAFC) else Color(0xFFF1F5F9),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = if (esRespuesta) 24.dp else 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .background(primaryBlue.copy(alpha = 0.15f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = comentario.autorInicial,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryBlue
+                    )
+                }
+
+                Text(
+                    text = comentario.autorNombre,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F172A),
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (comentario.tiempo.isNotBlank()) {
+                    Text(
+                        text = comentario.tiempo,
+                        fontSize = 10.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                }
+
+                if (comentario.esPropio) {
+                    Box {
+                        IconButton(
+                            onClick = onOpenMenu,
+                            modifier = Modifier.size(22.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Opciones de comentario",
+                                tint = Color(0xFF64748B),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = isMenuExpanded,
+                            onDismissRequest = onDismissMenu
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Editar", fontSize = 13.sp) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                onClick = onEditar
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Eliminar", fontSize = 13.sp, color = Color(0xFFDC2626)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = null,
+                                        tint = Color(0xFFDC2626),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                onClick = onEliminar
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isEditing) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = editDraft,
+                        onValueChange = onEditDraftChanged,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        enabled = !isGuardandoEdicion,
+                        textStyle = LocalTextStyle.current.copy(fontSize = 13.sp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = onCancelarEdicion,
+                            enabled = !isGuardandoEdicion,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text("Cancelar", fontSize = 12.sp, color = Color.Gray)
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Button(
+                            onClick = onGuardarEdicion,
+                            enabled = editDraft.isNotBlank() && !isGuardandoEdicion,
+                            colors = ButtonDefaults.buttonColors(containerColor = primaryBlue),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            if (isGuardandoEdicion) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text("Guardar", fontSize = 12.sp, color = Color.White)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = comentario.contenido,
+                    fontSize = 13.sp,
+                    color = Color(0xFF1E293B),
+                    lineHeight = 17.sp
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Responder",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryBlue,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onResponder() }
+                        .padding(vertical = 2.dp, horizontal = 2.dp)
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { onToggleLike() }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = if (comentario.esLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        contentDescription = "Me gusta comentario",
+                        tint = if (comentario.esLiked) likeColor else Color(0xFF94A3B8),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    if (comentario.likesCount > 0) {
+                        Text(
+                            text = comentario.likesCount.toString(),
+                            fontSize = 11.sp,
+                            fontWeight = if (comentario.esLiked) FontWeight.Bold else FontWeight.Normal,
+                            color = if (comentario.esLiked) likeColor else Color(0xFF64748B)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1104,6 +1845,7 @@ private fun EditarPublicacionDialog(
     onDismiss: () -> Unit
 ) {
     val primaryBlue = Color(0xFF1E60F9)
+    var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
     val maxNuevas = (3 - state.totalFotos).coerceAtLeast(1)
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = maxNuevas)

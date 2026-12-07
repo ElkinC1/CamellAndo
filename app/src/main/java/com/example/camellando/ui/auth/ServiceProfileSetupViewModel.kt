@@ -2,12 +2,15 @@ package com.example.camellando.ui.auth
 
 import androidx.lifecycle.ViewModel
 import com.example.camellando.data.model.ProviderRegistrationDetails
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import javax.inject.Inject
 
-class ServiceProfileSetupViewModel : ViewModel() {
+@HiltViewModel
+class ServiceProfileSetupViewModel @Inject constructor() : ViewModel() {
 
     private val _uiState = MutableStateFlow(ServiceProfileSetupUiState())
     val uiState: StateFlow<ServiceProfileSetupUiState> = _uiState.asStateFlow()
