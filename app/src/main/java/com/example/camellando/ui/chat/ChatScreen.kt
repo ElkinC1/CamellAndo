@@ -19,10 +19,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.example.camellando.data.mock.ChatMessage
-import com.example.camellando.data.mock.ChatPreview
-import com.example.camellando.data.mock.initialMockChats
 import com.example.camellando.ui.components.BottomNavigationBar
 import com.example.camellando.ui.navigation.Screen
 
@@ -35,38 +34,22 @@ private val TextMuted = Color(0xFF64748B)
 @Composable
 fun ChatScreen(
     modifier: Modifier = Modifier,
+    viewModel: ChatViewModel = hiltViewModel(),
     navController: NavController? = null,
     onNavigate: (Screen) -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
-    var chats by remember { mutableStateOf(initialMockChats) }
-    var selectedChatId by remember { mutableStateOf<String?>(null) }
-
-    val activeChat = chats.find { it.id == selectedChatId }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val activeChat = uiState.chats.find { it.id == uiState.selectedChatId }
 
     if (activeChat != null) {
         // Conversation Detail View
         ChatDetailView(
             chat = activeChat,
-            onBack = { selectedChatId = null },
-            onSendMessage = { text ->
-                val newMessage = ChatMessage(
-                    id = System.currentTimeMillis().toString(),
-                    senderId = "me",
-                    senderName = "Tú",
-                    text = text,
-                    timestamp = "Justo ahora",
-                    isFromMe = true
-                )
-                chats = chats.map { chat ->
-                    if (chat.id == activeChat.id) {
-                        chat.messages.add(newMessage)
-                        chat.copy(lastMessage = text, time = "Ahora")
-                    } else {
-                        chat
-                    }
-                }
-            }
+            messages = uiState.activeMessages,
+            isSending = uiState.isSending,
+            onBack = viewModel::cerrarChat,
+            onSendMessage = viewModel::enviarMensaje
         )
     } else {
         // Chat List View
@@ -107,19 +90,48 @@ fun ChatScreen(
             },
             containerColor = BackgroundGray
         ) { paddingValues ->
-            LazyColumn(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(vertical = 12.dp)
-            ) {
-                items(chats) { chat ->
-                    ChatItemCard(chat = chat, onClick = {
-                        selectedChatId = chat.id
-                        chats = chats.map { if (it.id == chat.id) it.copy(unreadCount = 0) else it }
-                    })
+            when {
+                uiState.isLoading -> {
+                    Box(
+                        modifier = modifier
+                            .fillMaxSize()
+                            .padding(paddingValues),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = PrimaryBlue)
+                    }
+                }
+                uiState.chats.isEmpty() -> {
+                    Box(
+                        modifier = modifier
+                            .fillMaxSize()
+                            .padding(paddingValues)
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = uiState.errorMessage ?: "Aún no tienes conversaciones.",
+                            color = TextMuted,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = modifier
+                            .fillMaxSize()
+                            .padding(paddingValues)
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        items(uiState.chats, key = { it.id }) { chat ->
+                            ChatItemCard(
+                                chat = chat,
+                                onClick = { viewModel.seleccionarChat(chat.id) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -128,7 +140,7 @@ fun ChatScreen(
 
 @Composable
 private fun ChatItemCard(
-    chat: ChatPreview,
+    chat: ChatPreviewItem,
     onClick: () -> Unit
 ) {
     Card(
@@ -218,7 +230,9 @@ private fun ChatItemCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatDetailView(
-    chat: ChatPreview,
+    chat: ChatPreviewItem,
+    messages: List<ChatMessageItem>,
+    isSending: Boolean,
     onBack: () -> Unit,
     onSendMessage: (String) -> Unit
 ) {
@@ -302,11 +316,12 @@ private fun ChatDetailView(
 
                     IconButton(
                         onClick = {
-                            if (textInput.isNotBlank()) {
+                            if (textInput.isNotBlank() && !isSending) {
                                 onSendMessage(textInput.trim())
                                 textInput = ""
                             }
                         },
+                        enabled = !isSending,
                         modifier = Modifier
                             .size(48.dp)
                             .background(PrimaryBlue, CircleShape)
@@ -330,7 +345,7 @@ private fun ChatDetailView(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
-            items(chat.messages) { message ->
+            items(messages, key = { it.id }) { message ->
                 MessageBubble(message = message)
             }
         }
@@ -338,7 +353,7 @@ private fun ChatDetailView(
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage) {
+private fun MessageBubble(message: ChatMessageItem) {
     val isMe = message.isFromMe
 
     Column(

@@ -13,5 +13,8 @@ data class CreateServicePostDto(
     val category: String,
     val price: Double? = null,
     val currency: String = "USD",
-    val status: String = "OPEN"
+    val status: String = "OPEN",
+
+    @SerialName("is_public")
+    val isPublic: Boolean = true
 )

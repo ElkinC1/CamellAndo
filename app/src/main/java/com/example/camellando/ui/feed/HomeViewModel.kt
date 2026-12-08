@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.camellando.data.local.PostLocalDataSource
 import com.example.camellando.data.model.AccountStatus
+import com.example.camellando.data.model.AuthSessionState
 import com.example.camellando.data.model.PostComment
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.model.ServicePost
@@ -57,6 +58,30 @@ class HomeViewModel @Inject constructor(
 
     init {
         cargarFeed(forzar = true)
+        observarSesion()
+    }
+
+    private fun observarSesion() {
+        viewModelScope.launch {
+            authRepository.observeSession().collect { session ->
+                if (session is AuthSessionState.SignedIn) {
+                    val prevUserId = _uiState.value.currentUserId
+                    if (prevUserId != session.userId) {
+                        profileCache.clear()
+                        cargarFeed(forzar = true)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun preloadProfiles(userIds: List<String>) {
+        val missingIds = userIds.distinct().filter { it.isNotBlank() && !profileCache.containsKey(it) }
+        if (missingIds.isEmpty()) return
+        val batch = profileRepository.getProfilesByIds(missingIds).getOrNull()
+        if (batch != null) {
+            batch.forEach { profileCache[it.id] = it }
+        }
     }
 
     private suspend fun getProfileCached(userId: String): Profile? {
@@ -92,6 +117,7 @@ class HomeViewModel @Inject constructor(
 
                 val posts = feedResult.getOrDefault(emptyList())
                     .sortedByDescending { it.createdAt }
+                preloadProfiles(posts.map { it.providerId })
                 val listaServicios = coroutineScope {
                     posts.map { post ->
                         async { mapearPostAServicio(post, currentUserId) }
@@ -323,12 +349,13 @@ class HomeViewModel @Inject constructor(
                                         bytes = compressedBytes,
                                         contentType = "image/jpeg"
                                     )
-                                    val pathToRegister = if (uploadResult.isSuccess) storagePath else localFile.absolutePath
-                                    servicePostRepository.addPostImage(
-                                        postId = edicion.postId,
-                                        storagePath = pathToRegister,
-                                        position = edicion.fotos.size + index + 1
-                                    )
+                                    if (uploadResult.isSuccess) {
+                                        servicePostRepository.addPostImage(
+                                            postId = edicion.postId,
+                                            storagePath = storagePath,
+                                            position = edicion.fotos.size + index + 1
+                                        )
+                                    }
                                 }
                             } catch (_: Exception) {}
                         }
@@ -346,9 +373,17 @@ class HomeViewModel @Inject constructor(
 
                     val postOriginal = servicePostRepository.getPost(edicion.postId).getOrNull()
                     if (postOriginal != null) {
+                        val cleanDesc = edicion.descripcion.trim()
+                        val fullDescription = buildString {
+                            if (cleanDesc.isNotBlank()) {
+                                append(cleanDesc)
+                                append("\n")
+                            }
+                            append("Cobro: ${edicion.tipoTarifa}")
+                        }
                         val postActualizado = postOriginal.copy(
                             title = edicion.titulo.trim().ifBlank { null },
-                            description = edicion.descripcion.trim().ifBlank { null },
+                            description = fullDescription,
                             category = edicion.categoria,
                             priceCents = priceCents
                         )
@@ -432,20 +467,31 @@ class HomeViewModel @Inject constructor(
         val remoteImages = imagesDeferred.await().getOrDefault(emptyList()).sortedBy { it.position }
         val localImagePaths = localImagesDeferred.await()
 
-        val remoteFotos = remoteImages.map { img ->
-            FotoPostModel(
-                id = img.id,
-                storagePath = img.storagePath,
-                url = storageRepository.getPublicImageUrl(img.storagePath)
-            )
-        }
-        val localFotos = localImagePaths.mapIndexed { index, path ->
-            FotoPostModel(
-                id = "local_${post.id}_$index",
-                storagePath = path,
-                url = path
-            )
-        }
+        val remoteFotos = remoteImages
+            .filter { img ->
+                val path = img.storagePath
+                if (path.startsWith("/") || path.startsWith("file://")) {
+                    File(path.removePrefix("file://")).exists()
+                } else {
+                    true
+                }
+            }
+            .map { img ->
+                FotoPostModel(
+                    id = img.id,
+                    storagePath = img.storagePath,
+                    url = storageRepository.getPublicImageUrl(img.storagePath)
+                )
+            }
+        val localFotos = localImagePaths
+            .filter { path -> File(path.removePrefix("file://")).exists() }
+            .mapIndexed { index, path ->
+                FotoPostModel(
+                    id = "local_${post.id}_$index",
+                    storagePath = path,
+                    url = path
+                )
+            }
         val fotosList = if (remoteFotos.isNotEmpty()) {
             val remoteUrls = remoteFotos.map { it.url }.toSet()
             remoteFotos + localFotos.filter { it.url !in remoteUrls }
@@ -458,13 +504,15 @@ class HomeViewModel @Inject constructor(
 
         val profile = profileDeferred.await()
         val nombre = profile?.displayName?.ifBlank { null } ?: "Proveedor"
-        val profesion = profile?.bio?.ifBlank { null } ?: post.category
+        val profesion = profile?.occupation?.ifBlank { null }
+            ?: profile?.bio?.ifBlank { null }
+            ?: post.category
         val esVerificado = profile?.accountStatus == AccountStatus.ACTIVE
 
         val rawDesc = post.description ?: ""
         val modalityFromLocal = localTarifaDeferred.await()
         val modalityMatch = Regex("Cobro:\\s*([^\n]+)", RegexOption.IGNORE_CASE).find(rawDesc)
-        val modality = modalityFromLocal ?: modalityMatch?.groupValues?.get(1)?.trim() ?: "Por trabajo"
+        val modality = modalityMatch?.groupValues?.get(1)?.trim() ?: modalityFromLocal ?: "Por trabajo"
         val cleanDesc = rawDesc.replace(Regex("\n?Cobro:\\s*[^\n]+", RegexOption.IGNORE_CASE), "").trim()
 
         val suffix = when {
@@ -530,7 +578,12 @@ class HomeViewModel @Inject constructor(
         val userIds = comments.map { it.userId }.distinct()
         val commentIds = comments.map { it.id }
 
-        val profilesJob = async { userIds.map { uid -> async { getProfileCached(uid) } }.awaitAll() }
+        val profilesJob = async {
+            preloadProfiles(userIds)
+            userIds.filter { !profileCache.containsKey(it) }
+                .map { uid -> async { getProfileCached(uid) } }
+                .awaitAll()
+        }
         val likesJob = async { servicePostRepository.getCommentLikes(commentIds).getOrDefault(emptyList()) }
 
         profilesJob.await()
@@ -556,7 +609,12 @@ class HomeViewModel @Inject constructor(
             )
         }
 
+        val mappedById = mapped.associateBy { it.id }
         val repliesByParent = mapped.filter { it.parentCommentId != null }
+            .map { reply ->
+                val parentAuthor = mappedById[reply.parentCommentId]?.autorNombre
+                reply.copy(respondiendoANombre = parentAuthor)
+            }
             .groupBy { it.parentCommentId!! }
 
         val topLevel = mapped.filter { it.parentCommentId == null }.map { parent ->
@@ -728,6 +786,7 @@ class HomeViewModel @Inject constructor(
                 val likes = likesRes.getOrDefault(emptyList())
                     .sortedByDescending { it.createdAt }
                     .distinctBy { it.userId }
+                preloadProfiles(likes.map { it.userId })
                 val usuarios = coroutineScope {
                     likes.map { like ->
                         async {
@@ -1107,11 +1166,37 @@ class HomeViewModel @Inject constructor(
     }
 
     fun iniciarRespuestaComentario(comentario: ComentarioModel) {
-        _uiState.update { it.copy(comentarioRespondiendoA = comentario, comentariosError = null) }
+        _uiState.update { state ->
+            val prevPrefix = state.comentarioRespondiendoA?.let { "@${it.autorNombre} " }
+            val currentDraft = state.comentarioDraft
+            val cleanedDraft = if (prevPrefix != null && currentDraft.startsWith(prevPrefix)) {
+                currentDraft.removePrefix(prevPrefix)
+            } else {
+                currentDraft
+            }
+            val newDraft = "@${comentario.autorNombre} " + cleanedDraft.trimStart()
+            state.copy(
+                comentarioRespondiendoA = comentario,
+                comentarioDraft = newDraft,
+                comentariosError = null
+            )
+        }
     }
 
     fun cancelarRespuestaComentario() {
-        _uiState.update { it.copy(comentarioRespondiendoA = null) }
+        _uiState.update { state ->
+            val prevPrefix = state.comentarioRespondiendoA?.let { "@${it.autorNombre}" }
+            val currentDraft = state.comentarioDraft
+            val cleanedDraft = if (prevPrefix != null && currentDraft.startsWith(prevPrefix)) {
+                currentDraft.removePrefix(prevPrefix).trimStart()
+            } else {
+                currentDraft
+            }
+            state.copy(
+                comentarioRespondiendoA = null,
+                comentarioDraft = cleanedDraft
+            )
+        }
     }
 
     fun enviarComentario() {

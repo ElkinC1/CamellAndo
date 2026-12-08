@@ -19,11 +19,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.example.camellando.data.mock.ProviderDummy
-import com.example.camellando.data.mock.mockProviders
 import com.example.camellando.ui.components.BottomNavigationBar
 import com.example.camellando.ui.navigation.Screen
+import java.util.Locale
 
 private val SearchBlue = Color(0xFF2563EB)
 private val SearchBg = Color(0xFFF5F7FB)
@@ -32,6 +33,7 @@ private val SearchMuted = Color(0xFF64748B)
 @Composable
 fun SearchScreen(
     modifier: Modifier = Modifier,
+    viewModel: SearchViewModel = hiltViewModel(),
     navController: NavController? = null,
     onNavigateHome: () -> Unit = {},
     onNavigateMessages: () -> Unit = {},
@@ -47,37 +49,11 @@ fun SearchScreen(
         }
     }
 ) {
-    var query by remember { mutableStateOf("Electricista") }
-    var selectedFilter by remember { mutableStateOf("Todos") }
-    var priceRange by remember { mutableStateOf("$ - $$$") }
-
-    val providers = remember(query) {
-        val source = listOf(
-            mockProviders[0],
-            ProviderDummy(
-                "4", "Roberto Díaz",
-                "Plomería y Gasista Integral",
-                4.9f, 89, "$20 - $40 / h",
-                "Centro Histórico"
-            ),
-            ProviderDummy(
-                "5", "Marcos Carrillo",
-                "Climatización & Refrigeración",
-                4.7f, 42, "$40 - $70 / h",
-                "Zona Norte"
-            )
-        )
-
-        if (query.isBlank()) {
-            source
-        } else {
-            source.filter {
-                it.profession.contains(query, true) ||
-                        it.name.contains(query, true) ||
-                        query.equals("Electricista", true)
-            }.ifEmpty { source }
-        }
-    }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val query = uiState.query
+    val selectedFilter = uiState.selectedFilter
+    val priceRange = uiState.priceRange
+    val providers = uiState.filteredProviders
 
     Column(
         modifier
@@ -121,7 +97,7 @@ fun SearchScreen(
 
                         BasicTextField(
                             value = query,
-                            onValueChange = { query = it },
+                            onValueChange = viewModel::onQueryChanged,
                             singleLine = true,
                             textStyle = TextStyle(
                                 fontSize = 14.sp,
@@ -136,12 +112,8 @@ fun SearchScreen(
 
                     Column(
                         Modifier.clickable {
-                            priceRange =
-                                if (priceRange == "$ - $$$") {
-                                    "$ - $$"
-                                } else {
-                                    "$ - $$$"
-                                }
+                            val nextRange = if (priceRange == "$ - $$$") "$ - $$" else "$ - $$$"
+                            viewModel.onPriceRangeChanged(nextRange)
                         }
                     ) {
                         Text(
@@ -209,7 +181,7 @@ fun SearchScreen(
                     color = if (selected) SearchBlue else Color.White,
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.clickable {
-                        selectedFilter = filter
+                        viewModel.onFilterSelected(filter)
                     }
                 ) {
                     Text(
@@ -252,7 +224,7 @@ fun SearchScreen(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    "24 encontrados",
+                    "${providers.size} encontrados",
                     modifier = Modifier.padding(
                         horizontal = 10.dp,
                         vertical = 5.dp
@@ -272,17 +244,26 @@ fun SearchScreen(
             )
         }
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = 12.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            items(providers) { provider ->
-                ProviderResultCard(provider, onProviderClick)
+        if (uiState.isLoading) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = SearchBlue)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = 12.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                items(providers, key = { it.id }) { provider ->
+                    ProviderResultCard(provider, onProviderClick)
+                }
             }
         }
 
@@ -299,7 +280,7 @@ fun SearchScreen(
 
 @Composable
 private fun ProviderResultCard(
-    provider: ProviderDummy,
+    provider: SearchProviderItem,
     onClick: () -> Unit
 ) {
     Surface(
@@ -316,7 +297,7 @@ private fun ProviderResultCard(
                     Modifier
                         .size(62.dp)
                         .background(
-                            if (provider.name.startsWith("Juan")) {
+                            if (provider.isActive) {
                                 SearchBlue
                             } else {
                                 Color(0xFF0F9AA8)
@@ -373,13 +354,7 @@ private fun ProviderResultCard(
                         )
 
                         Text(
-                            "A ${
-                                if (provider.name.startsWith("Juan")) {
-                                    "1.8"
-                                } else {
-                                    "3.2"
-                                }
-                            } km • ${provider.city}",
+                            provider.city,
                             color = SearchMuted,
                             fontSize = 10.sp
                         )
@@ -399,11 +374,7 @@ private fun ProviderResultCard(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            if (provider.name.startsWith("Juan")) {
-                                "$ - $$"
-                            } else {
-                                "$$ - $$$"
-                            },
+                            provider.priceTier,
                             modifier = Modifier.padding(
                                 horizontal = 8.dp,
                                 vertical = 5.dp
@@ -459,22 +430,12 @@ private fun ProviderResultCard(
                         vertical = 8.dp
                     ),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor =
-                            if (provider.name.startsWith("Juan")) {
-                                SearchBlue
-                            } else {
-                                Color(0xFFF1F5F9)
-                            }
+                        containerColor = SearchBlue
                     )
                 ) {
                     Text(
                         "Ver perfil  ›",
-                        color =
-                            if (provider.name.startsWith("Juan")) {
-                                Color.White
-                            } else {
-                                Color(0xFF334155)
-                            },
+                        color = Color.White,
                         fontSize = 12.sp
                     )
                 }

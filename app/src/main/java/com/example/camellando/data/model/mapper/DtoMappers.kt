@@ -43,14 +43,16 @@ import com.example.camellando.data.model.dto.NotificationDto
 fun ProfileDto.toDomain(): Profile =
     Profile(
         id = id,
-        displayName = displayName,
-        role = UserRole.valueOf(role),
+        displayName = displayName?.trim().orEmpty(),
+        role = runCatching { UserRole.valueOf((role ?: "CLIENT").uppercase()) }.getOrDefault(UserRole.CLIENT),
         bio = bio,
         avatarPath = avatarPath,
-        accountStatus = AccountStatus.valueOf(accountStatus),
+        accountStatus = runCatching {
+            AccountStatus.valueOf((accountStatus ?: "ACTIVE").uppercase())
+        }.getOrDefault(AccountStatus.ACTIVE),
         cvPath = cvPath,
-        cvVisible = cvVisible,
-        createdAt = createdAt,
+        cvVisible = cvVisible ?: false,
+        createdAt = createdAt.orEmpty(),
         location = location,
         birthDate = birthDate,
         identification = identification,

@@ -2,26 +2,55 @@ package com.example.camellando.ui.profile
 
 import android.content.ContentResolver
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.repository.AuthRepository
+import com.example.camellando.data.repository.ContractReviewRepository
 import com.example.camellando.data.repository.ProfileRepository
+import com.example.camellando.data.repository.ServicePostRepository
 import com.example.camellando.data.repository.StorageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
+
+data class ProviderReviewItem(
+    val id: String,
+    val reviewerName: String,
+    val rating: Int,
+    val comment: String
+)
+
+data class ProviderPostItem(
+    val id: String,
+    val title: String,
+    val description: String,
+    val category: String,
+    val priceLabel: String,
+    val imageUrl: String?,
+    val imageUrls: List<String> = emptyList(),
+    val createdAt: String
+)
 
 data class ProviderCvUiState(
     val isLoading: Boolean = true,
     val isUploading: Boolean = false,
+    val isOwnProfile: Boolean = true,
     val canManageCv: Boolean = false,
     val hasCv: Boolean = false,
     val profile: Profile? = null,
+    val reviews: List<ProviderReviewItem> = emptyList(),
+    val posts: List<ProviderPostItem> = emptyList(),
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val cvUrl: String? = null
@@ -29,11 +58,16 @@ data class ProviderCvUiState(
 
 @HiltViewModel
 class ProviderCvViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
-    private val storageRepository: StorageRepository
+    private val storageRepository: StorageRepository,
+    private val servicePostRepository: ServicePostRepository,
+    private val contractReviewRepository: ContractReviewRepository
 ) : ViewModel() {
 
+    private val requestedUserId: String? =
+        savedStateHandle.get<String>("userId")?.takeIf { it.isNotBlank() }
     private val _uiState = MutableStateFlow(ProviderCvUiState())
     val uiState = _uiState.asStateFlow()
     private var currentProfile: Profile? = null
@@ -44,42 +78,119 @@ class ProviderCvViewModel @Inject constructor(
 
     private fun loadProfile() {
         viewModelScope.launch {
-            val userId = authRepository.getCurrentUserId().getOrNull()
-            if (userId == null) {
+            val currentUserId = authRepository.getCurrentUserId().getOrNull()
+            val targetUserId = requestedUserId ?: currentUserId
+            if (targetUserId == null) {
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "Inicia sesión para administrar tu CV.")
+                    it.copy(
+                        isLoading = false,
+                        isOwnProfile = false,
+                        errorMessage = "Inicia sesión para ver este perfil."
+                    )
                 }
                 return@launch
             }
+            val isOwnProfile = targetUserId == currentUserId
 
-            profileRepository.getProfile(userId)
+            profileRepository.getProfile(targetUserId)
                 .onSuccess { profile ->
                     if (profile.role != com.example.camellando.data.model.UserRole.PROVIDER) {
                         _uiState.update {
-                            it.copy(isLoading = false, errorMessage = "Esta opción es solo para cuentas de trabajador.")
+                            it.copy(
+                                isLoading = false,
+                                isOwnProfile = isOwnProfile,
+                                canManageCv = false,
+                                profile = profile,
+                                errorMessage = if (isOwnProfile) {
+                                    "Esta opción es solo para cuentas de trabajador."
+                                } else {
+                                    null
+                                }
+                            )
                         }
                         return@onSuccess
                     }
                     currentProfile = profile
+                    val (reviews, posts) = withContext(Dispatchers.IO) {
+                        coroutineScope {
+                            val reviewsDeferred = async {
+                                val rawReviews = contractReviewRepository.getReviewsForUser(targetUserId)
+                                    .getOrDefault(emptyList())
+                                rawReviews.map { review ->
+                                    async {
+                                        val reviewerName = profileRepository.getProfile(review.reviewerId)
+                                            .getOrNull()?.displayName?.ifBlank { null } ?: "Cliente"
+                                        ProviderReviewItem(
+                                            id = review.id,
+                                            reviewerName = reviewerName,
+                                            rating = review.rating,
+                                            comment = review.review ?: ""
+                                        )
+                                    }
+                                }.awaitAll()
+                            }
+                            val postsDeferred = async {
+                                val rawPosts = servicePostRepository.getPostsByProvider(targetUserId)
+                                    .getOrDefault(emptyList())
+                                    .sortedByDescending { it.createdAt }
+                                rawPosts.map { post ->
+                                    async {
+                                        val imageUrls = servicePostRepository.getPostImages(post.id)
+                                            .getOrDefault(emptyList())
+                                            .sortedBy { it.position }
+                                            .map { storageRepository.getPublicImageUrl(it.storagePath) }
+                                        val cleanDesc = (post.description ?: "")
+                                            .replace(Regex("\n?Cobro:\\s*[^\n]+", RegexOption.IGNORE_CASE), "")
+                                            .trim()
+                                        val priceLabel = post.priceCents?.takeIf { it > 0 }?.let {
+                                            "$${it / 100}"
+                                        } ?: "A cotizar"
+                                        ProviderPostItem(
+                                            id = post.id,
+                                            title = post.title ?: post.category,
+                                            description = cleanDesc,
+                                            category = post.category,
+                                            priceLabel = priceLabel,
+                                            imageUrl = imageUrls.firstOrNull(),
+                                            imageUrls = imageUrls,
+                                            createdAt = post.createdAt.take(10)
+                                        )
+                                    }
+                                }.awaitAll()
+                            }
+                            reviewsDeferred.await() to postsDeferred.await()
+                        }
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            canManageCv = true,
+                            isOwnProfile = isOwnProfile,
+                            canManageCv = isOwnProfile,
                             hasCv = !profile.cvPath.isNullOrBlank(),
-                            profile = profile
+                            profile = profile,
+                            reviews = reviews,
+                            posts = posts
                         )
                     }
                 }
                 .onFailure {
                     _uiState.update {
-                        it.copy(isLoading = false, errorMessage = "No se pudo cargar tu perfil.")
+                        it.copy(
+                            isLoading = false,
+                            isOwnProfile = isOwnProfile,
+                            errorMessage = if (isOwnProfile) {
+                                "No se pudo cargar tu perfil."
+                            } else {
+                                "No se pudo cargar el perfil del usuario."
+                            }
+                        )
                     }
                 }
         }
     }
 
     fun uploadCv(uri: Uri, contentResolver: ContentResolver) {
-        if (_uiState.value.isUploading) return
+        if (!_uiState.value.canManageCv || _uiState.value.isUploading) return
         viewModelScope.launch {
             _uiState.update { it.copy(isUploading = true, errorMessage = null, successMessage = null) }
             val profile = currentProfile

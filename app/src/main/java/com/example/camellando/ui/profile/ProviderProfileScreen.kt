@@ -13,8 +13,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,15 +37,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.camellando.data.mock.ProviderDummy
-import com.example.camellando.data.mock.mockProviders
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.example.camellando.R
-import com.example.camellando.data.mock.mockReviews
+import coil.compose.AsyncImage
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import com.example.camellando.data.mock.PostDummy
-import com.example.camellando.data.mock.mockPosts
 
 private val ProfileBlue = Color(0xFF2563EB)
 private val ProfileText = Color(0xFF111827)
@@ -53,6 +53,7 @@ private val ProfileGold = Color(0xFFF59E0B)
 fun ProviderProfileScreen(
     modifier: Modifier = Modifier,
     cvViewModel: ProviderCvViewModel? = null,
+    onBack: (() -> Unit)? = null,
     onNavigateToPortfolio: () -> Unit = {},
     onSignOut: () -> Unit = {},
     isSigningOut: Boolean = false,
@@ -73,6 +74,57 @@ fun ProviderProfileScreen(
         }
         cvViewModel?.onCvUrlHandled()
     }
+    if (cvState.isLoading && cvState.profile == null) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color(0xFFF3F4F6))
+        ) {
+            onBack?.let {
+                IconButton(
+                    onClick = it,
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Volver",
+                        tint = ProfileText
+                    )
+                }
+            }
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+        }
+        return
+    }
+
+    if (cvState.profile == null && cvState.errorMessage != null) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color(0xFFF3F4F6))
+                .padding(20.dp)
+        ) {
+            onBack?.let {
+                IconButton(
+                    onClick = it,
+                    modifier = Modifier.align(Alignment.TopStart)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Volver",
+                        tint = ProfileText
+                    )
+                }
+            }
+            Text(
+                text = cvState.errorMessage ?: "No se pudo cargar el perfil.",
+                color = ProfileGray,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -82,6 +134,8 @@ fun ProviderProfileScreen(
         cvState.profile?.let {
             ProviderHeader(
                 profile = it,
+                isOwnProfile = cvState.isOwnProfile,
+                onBack = onBack,
                 onSignOut = onSignOut,
                 isSigningOut = isSigningOut,
                 signOutError = signOutError
@@ -95,9 +149,12 @@ fun ProviderProfileScreen(
         Spacer(modifier = Modifier.height(12.dp))
         PortfolioSummary(onViewPortfolio = {onNavigateToPortfolio()})
         Spacer(Modifier.height(12.dp))
-        RecentReviews()
+        RecentReviews(reviews = cvState.reviews)
         Spacer(Modifier.height(12.dp))
-        ProviderPosts()
+        ProviderPosts(
+            providerName = cvState.profile?.displayName?.ifBlank { null } ?: "Proveedor",
+            posts = cvState.posts
+        )
     }
 }
 
@@ -114,34 +171,46 @@ private fun ProviderCvCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Currículum", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = ProfileText)
             Text(
-                if (state.hasCv) "Tienes un CV guardado. Puedes abrirlo o reemplazarlo."
-                else "Agrega tu CV en PDF para complementar tu perfil.",
+                when {
+                    state.isOwnProfile && state.hasCv -> "Tienes un CV guardado. Puedes abrirlo o reemplazarlo."
+                    state.isOwnProfile -> "Agrega tu CV en PDF para complementar tu perfil."
+                    state.hasCv -> "Puedes consultar el CV en PDF de este trabajador."
+                    else -> "Este trabajador aún no ha subido su CV."
+                },
                 fontSize = 14.sp,
                 color = ProfileGray
             )
             if (state.isLoading || state.isUploading) {
                 CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.hasCv) OutlinedButton(onClick = onOpenCv, enabled = !state.isUploading) {
-                    Text("Ver CV")
-                }
-                Button(
-                    onClick = onSelectCv,
-                    enabled = state.canManageCv && !state.isLoading && !state.isUploading
-                ) {
-                    Text(if (state.hasCv) "Reemplazar CV" else "Subir CV")
+            if (state.hasCv || state.isOwnProfile) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.hasCv) OutlinedButton(onClick = onOpenCv, enabled = !state.isUploading) {
+                        Text("Ver CV")
+                    }
+                    if (state.isOwnProfile) {
+                        Button(
+                            onClick = onSelectCv,
+                            enabled = state.canManageCv && !state.isLoading && !state.isUploading
+                        ) {
+                            Text(if (state.hasCv) "Reemplazar CV" else "Subir CV")
+                        }
+                    }
                 }
             }
             state.errorMessage?.let { Text(it, color = Color(0xFFB91C1C), fontSize = 13.sp) }
             state.successMessage?.let { Text(it, color = Color(0xFF15803D), fontSize = 13.sp) }
-            Text("Formato PDF, máximo 10 MB.", color = ProfileGray, fontSize = 12.sp)
+            if (state.isOwnProfile) {
+                Text("Formato PDF, máximo 10 MB.", color = ProfileGray, fontSize = 12.sp)
+            }
         }
     }
 }
 @Composable
 private fun ProviderHeader(
     profile: com.example.camellando.data.model.Profile,
+    isOwnProfile: Boolean,
+    onBack: (() -> Unit)?,
     onSignOut: () -> Unit,
     isSigningOut: Boolean,
     signOutError: String?
@@ -163,12 +232,29 @@ private fun ProviderHeader(
                 .background(Color(0xFFD9D9D9))
         )
 
-        ProfileSettingsMenu(
-            onSignOut = onSignOut,
-            isSigningOut = isSigningOut,
-            errorMessage = signOutError,
-            modifier = Modifier.align(Alignment.TopEnd)
-        )
+        onBack?.let {
+            IconButton(
+                onClick = it,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Volver",
+                    tint = ProfileText
+                )
+            }
+        }
+
+        if (isOwnProfile) {
+            ProfileSettingsMenu(
+                onSignOut = onSignOut,
+                isSigningOut = isSigningOut,
+                errorMessage = signOutError,
+                modifier = Modifier.align(Alignment.TopEnd)
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -423,6 +509,7 @@ private fun PortfolioImage(
 
 @Composable
 private fun RecentReviews(
+    reviews: List<ProviderReviewItem> = emptyList(),
     onViewAll: () -> Unit = {}
 ) {
     androidx.compose.material3.Card(
@@ -453,58 +540,69 @@ private fun RecentReviews(
 
             Spacer(Modifier.height(8.dp))
 
-            // Lista de reseñas
-            mockReviews.forEachIndexed { index, review ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        text = review.username,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ProfileText
-                    )
-
-                    Spacer(Modifier.height(4.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
+            if (reviews.isEmpty()) {
+                Text(
+                    text = "Aún no tienes reseñas registradas.",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    fontSize = 14.sp,
+                    color = ProfileGray
+                )
+            } else {
+                // Lista de reseñas reales
+                reviews.forEachIndexed { index, review ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {
-                        repeat(review.rating) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.Outlined.Star,
-                                contentDescription = null,
-                                tint = ProfileGold,
-                                modifier = Modifier.size(17.dp)
+                        Text(
+                            text = review.reviewerName,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ProfileText
+                        )
+
+                        Spacer(Modifier.height(4.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            repeat(review.rating) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = Icons.Outlined.Star,
+                                    contentDescription = null,
+                                    tint = ProfileGold,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+
+                            Spacer(Modifier.width(6.dp))
+
+                            Text(
+                                text = "${review.rating}/5",
+                                fontSize = 13.sp,
+                                color = ProfileGray
                             )
                         }
 
-                        Spacer(Modifier.width(6.dp))
+                        if (review.comment.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
 
-                        Text(
-                            text = "${review.rating}/5",
-                            fontSize = 13.sp,
-                            color = ProfileGray
-                        )
+                            Text(
+                                text = review.comment,
+                                fontSize = 14.sp,
+                                color = ProfileText,
+                                lineHeight = 20.sp
+                            )
+                        }
                     }
 
-                    Spacer(Modifier.height(6.dp))
-
-                    Text(
-                        text = review.description,
-                        fontSize = 14.sp,
-                        color = ProfileText,
-                        lineHeight = 20.sp
-                    )
-                }
-
-                if (index < mockReviews.lastIndex) {
-                    androidx.compose.material3.HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = Color(0xFFE5E7EB)
-                    )
+                    if (index < reviews.lastIndex) {
+                        androidx.compose.material3.HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = Color(0xFFE5E7EB)
+                        )
+                    }
                 }
             }
 
@@ -529,7 +627,10 @@ private fun RecentReviews(
     }
 }
 @Composable
-private fun ProviderPosts() {
+private fun ProviderPosts(
+    providerName: String,
+    posts: List<ProviderPostItem>
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -546,16 +647,28 @@ private fun ProviderPosts() {
             )
         )
 
-        mockPosts.forEach { post ->
-            ProviderPostCard(post = post)
-            Spacer(Modifier.height(12.dp))
+        if (posts.isEmpty()) {
+            Text(
+                text = "Aún no tienes publicaciones registradas.",
+                fontSize = 14.sp,
+                color = ProfileGray,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+        } else {
+            posts.forEach { post ->
+                ProviderPostCard(providerName = providerName, post = post)
+                Spacer(Modifier.height(12.dp))
+            }
         }
     }
 }
 
 
 @Composable
-private fun ProviderPostCard(post: PostDummy) {
+private fun ProviderPostCard(
+    providerName: String,
+    post: ProviderPostItem
+) {
     androidx.compose.material3.Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -590,7 +703,7 @@ private fun ProviderPostCard(post: PostDummy) {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = post.providerName
+                        text = providerName
                             .split(" ")
                             .take(2)
                             .mapNotNull { it.firstOrNull() }
@@ -605,7 +718,7 @@ private fun ProviderPostCard(post: PostDummy) {
 
                 Column {
                     Text(
-                        text = post.providerName,
+                        text = providerName,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = ProfileText
@@ -614,26 +727,38 @@ private fun ProviderPostCard(post: PostDummy) {
                     Spacer(Modifier.height(2.dp))
 
                     Text(
-                        text = post.date,
+                        text = "${post.createdAt} • ${post.priceLabel}",
                         fontSize = 12.sp,
                         color = ProfileGray
                     )
                 }
             }
 
-            // Descripción de la publicación
-            Spacer(Modifier.height(12.dp))
+            // Título y descripción de la publicación
+            if (post.title.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = post.title,
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ProfileText
+                )
+            }
 
-            Text(
-                text = post.description,
-                modifier = Modifier.padding(horizontal = 14.dp),
-                fontSize = 14.sp,
-                lineHeight = 21.sp,
-                color = ProfileText
-            )
+            if (post.description.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = post.description,
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
+                    color = ProfileText
+                )
+            }
 
-            // Galería de imágenes
-            if (post.imageRes.isNotEmpty()) {
+            // Galería de imágenes reales
+            if (post.imageUrls.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
 
                 Row(
@@ -643,21 +768,15 @@ private fun ProviderPostCard(post: PostDummy) {
                         .padding(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    post.imageRes.forEachIndexed { index, imageRes ->
-                        Image(
-                            painter = painterResource(imageRes),
-                            contentDescription =
-                                "Imagen ${index + 1} de la publicación",
+                    post.imageUrls.forEachIndexed { index, url ->
+                        AsyncImage(
+                            model = url,
+                            contentDescription = "Imagen ${index + 1} de la publicación",
                             modifier = Modifier
                                 .width(230.dp)
                                 .height(170.dp)
-                                .background(
-                                    Color(0xFFE5E7EB),
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .then(
-                                    Modifier
-                                ),
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFE5E7EB)),
                             contentScale = ContentScale.Crop
                         )
                     }

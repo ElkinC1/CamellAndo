@@ -11,9 +11,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.camellando.ui.auth.*
 import com.example.camellando.ui.chat.*
 import com.example.camellando.ui.feed.*
@@ -154,15 +156,57 @@ fun AppNavigation() {
             )
         }
 
-        composable(Screen.ProviderProfile.route) {
-            val providerCvViewModel: ProviderCvViewModel = hiltViewModel()
-            ProviderProfileScreen(
-                cvViewModel = providerCvViewModel,
-                onNavigateToPortfolio = { navController.navigate(Screen.ProviderDetail.route) },
-                onSignOut = profileSettingsViewModel::signOut,
-                isSigningOut = profileSettingsState.isSigningOut,
-                signOutError = profileSettingsState.errorMessage
+        composable(
+            route = Screen.ProviderProfile.route,
+            arguments = listOf(
+                navArgument("userId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
             )
+        ) { backStackEntry ->
+            val targetUserId = backStackEntry.arguments?.getString("userId")
+            val providerCvViewModel: ProviderCvViewModel = hiltViewModel()
+            val cvState by providerCvViewModel.uiState.collectAsStateWithLifecycle()
+
+            when {
+                cvState.isLoading -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+
+                cvState.profile?.role == com.example.camellando.data.model.UserRole.CLIENT -> {
+                    val clientProfileViewModel: ClientProfileViewModel = hiltViewModel()
+                    ClientProfileScreen(
+                        viewModel = clientProfileViewModel,
+                        onSignOut = profileSettingsViewModel::signOut,
+                        isSigningOut = profileSettingsState.isSigningOut,
+                        signOutError = profileSettingsState.errorMessage,
+                        onBack = { navController.popBackStack() },
+                        onViewDetail = {
+                            navController.navigate(Screen.ProviderDetail.createRoute(targetUserId))
+                        }
+                    )
+                }
+
+                else -> {
+                    ProviderProfileScreen(
+                        cvViewModel = providerCvViewModel,
+                        onBack = { navController.popBackStack() },
+                        onNavigateToPortfolio = {
+                            navController.navigate(
+                                Screen.ProviderDetail.createRoute(cvState.profile?.id ?: targetUserId)
+                            )
+                        },
+                        onSignOut = profileSettingsViewModel::signOut,
+                        isSigningOut = profileSettingsState.isSigningOut,
+                        signOutError = profileSettingsState.errorMessage
+                    )
+                }
+            }
         }
 
         composable(Screen.Home.route) {
@@ -185,8 +229,8 @@ fun AppNavigation() {
                 onNavigateToMyProfile = {
                     navController.navigate(Screen.MyProfile.route) { launchSingleTop = true }
                 },
-                onNavigateToProviderProfile = {
-                    navController.navigate(Screen.ProviderProfile.route)
+                onNavigateToProviderProfile = { providerId ->
+                    navController.navigate(Screen.ProviderProfile.createRoute(providerId))
                 },
                 onNavigateToChat = {
                     navController.navigate(Screen.Chat.route)
@@ -288,8 +332,17 @@ fun AppNavigation() {
             )
         }
 
-        composable(Screen.ProviderDetail.route) {
-            ProviderDetailScreen(onBack = {navController.popBackStack()})
+        composable(
+            route = Screen.ProviderDetail.route,
+            arguments = listOf(
+                navArgument("userId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) {
+            ProviderDetailScreen(onBack = { navController.popBackStack() })
         }
 
 

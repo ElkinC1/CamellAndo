@@ -17,6 +17,7 @@ data class ComentarioModel(
     val autorInicial: String = "U",
     val contenido: String = "",
     val parentCommentId: String? = null,
+    val respondiendoANombre: String? = null,
     val tiempo: String = "",
     val esPropio: Boolean = false,
     val likesCount: Int = 0,

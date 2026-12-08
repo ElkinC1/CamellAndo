@@ -52,8 +52,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -77,7 +80,7 @@ fun HomeScreen(
     onNavigateToSearch: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToMyProfile: () -> Unit = onNavigateToProfile,
-    onNavigateToProviderProfile: () -> Unit = {},
+    onNavigateToProviderProfile: (String) -> Unit = {},
     onNavigateToChat: () -> Unit = {},
     onNavigateToOfferReceived: () -> Unit = {},
     onNavigate: (Screen) -> Unit = { screen ->
@@ -214,7 +217,7 @@ private fun HomeContent(
     onNavigateToSearch: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToMyProfile: () -> Unit = onNavigateToProfile,
-    onNavigateToProviderProfile: () -> Unit,
+    onNavigateToProviderProfile: (String) -> Unit,
     onNavigateToChat: () -> Unit,
     onNavigateToOfferReceived: () -> Unit = {},
     onNavigate: (Screen) -> Unit = {},
@@ -232,12 +235,16 @@ private fun HomeContent(
             val coincideGuardado =
                 if (uiState.pestañaSeleccionada == 1) servicio.esGuardado else true
 
-            val coincideCategoria =
-                uiState.categoriaSeleccionada == "Todos" ||
-                        servicio.categoria.equals(
-                            uiState.categoriaSeleccionada,
-                            ignoreCase = true
-                        )
+            val coincideCategoria = when (uiState.categoriaSeleccionada) {
+                "Todos" -> true
+                "Electricidad" -> servicio.categoria.contains("Electri", ignoreCase = true)
+                "Plomería" -> servicio.categoria.contains("Plomer", ignoreCase = true)
+                "Pintura" -> servicio.categoria.contains("Pint", ignoreCase = true)
+                "Limpieza" -> servicio.categoria.contains("Limpie", ignoreCase = true)
+                "Construcción" -> servicio.categoria.contains("Constru", ignoreCase = true) ||
+                    servicio.categoria.contains("Albañil", ignoreCase = true)
+                else -> servicio.categoria.equals(uiState.categoriaSeleccionada, ignoreCase = true)
+            }
 
             coincideGuardado && coincideCategoria
         }
@@ -685,7 +692,7 @@ private fun TarjetaServicioFeed(
     onDismissMenu: () -> Unit = {},
     onEditar: () -> Unit = {},
     onEliminar: () -> Unit = {},
-    onNavigateToProviderProfile: () -> Unit
+    onNavigateToProviderProfile: (String) -> Unit
 ) {
     val primaryBlue = Color(0xFF1E60F9)
     var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
@@ -709,7 +716,9 @@ private fun TarjetaServicioFeed(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onNavigateToProviderProfile() },
+                    .clickable(enabled = servicio.providerId.isNotBlank()) {
+                        onNavigateToProviderProfile(servicio.providerId)
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box {
@@ -1544,7 +1553,7 @@ private fun ComentariosDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Respondiendo a ${respondiendoA.autorNombre}",
+                                text = "Respondiendo a @${respondiendoA.autorNombre}",
                                 fontSize = 12.sp,
                                 color = primaryBlue,
                                 fontWeight = FontWeight.Medium,
@@ -1576,7 +1585,7 @@ private fun ComentariosDialog(
                         placeholder = {
                             Text(
                                 text = if (respondiendoA != null) {
-                                    "Escribe una respuesta..."
+                                    "Responde a @${respondiendoA.autorNombre}..."
                                 } else {
                                     "Escribe un comentario..."
                                 },
@@ -1777,8 +1786,47 @@ private fun ComentarioItemCard(
                     }
                 }
             } else {
+                val trimmedContent = comentario.contenido.trimStart()
+                val replyTarget = comentario.respondiendoANombre?.takeIf {
+                    esRespuesta && !trimmedContent.startsWith("@")
+                }
+                val mentionPrefix = if (trimmedContent.startsWith("@")) {
+                    val target = comentario.respondiendoANombre
+                    if (!target.isNullOrBlank() && trimmedContent.startsWith("@$target")) {
+                        "@$target"
+                    } else {
+                        trimmedContent.substringBefore(' ').takeIf { it.length > 1 }
+                    }
+                } else {
+                    null
+                }
+                val commentText = buildAnnotatedString {
+                    if (replyTarget != null) {
+                        withStyle(
+                            SpanStyle(
+                                color = primaryBlue,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        ) {
+                            append("@$replyTarget ")
+                        }
+                        append(comentario.contenido)
+                    } else if (mentionPrefix != null) {
+                        withStyle(
+                            SpanStyle(
+                                color = primaryBlue,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        ) {
+                            append(mentionPrefix)
+                        }
+                        append(trimmedContent.removePrefix(mentionPrefix))
+                    } else {
+                        append(comentario.contenido)
+                    }
+                }
                 Text(
-                    text = comentario.contenido,
+                    text = commentText,
                     fontSize = 13.sp,
                     color = Color(0xFF1E293B),
                     lineHeight = 17.sp

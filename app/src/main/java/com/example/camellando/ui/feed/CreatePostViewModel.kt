@@ -326,8 +326,15 @@ class CreatePostViewModel @Inject constructor(
                 (it * 100).toLong()
             }
 
-            // La descripción no debe llevar "Cobro: por hora" al final, ya que debe mostrarse junto al precio
-            val finalDescription = state.descripcion.trim().ifBlank { null }
+            // Incluir modalidad de cobro en description para sincronizarla entre dispositivos vía Supabase
+            val cleanDesc = state.descripcion.trim()
+            val finalDescription = buildString {
+                if (cleanDesc.isNotBlank()) {
+                    append(cleanDesc)
+                    append("\n")
+                }
+                append("Cobro: ${state.tipoTarifa}")
+            }
             val finalTitle = state.titulo.trim().ifBlank { null }
 
             val postResult = withContext(Dispatchers.IO) {
@@ -351,7 +358,8 @@ class CreatePostViewModel @Inject constructor(
             // Guardar modalidad de cobro (ej: Por hora) asociada a esta publicación
             postLocalDataSource.savePostTarifa(createdPost.id, state.tipoTarifa)
 
-            // Procesar y guardar imágenes (tanto local como en Storage)
+            // Procesar y subir imágenes a Supabase Storage + tabla post_images
+            var imageUploadError: String? = null
             if (state.fotosSeleccionadas.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
                     val localImagePaths = mutableListOf<String>()
@@ -361,12 +369,7 @@ class CreatePostViewModel @Inject constructor(
                         try {
                             val compressedBytes = comprimirImagen(uri)
                             if (compressedBytes != null) {
-                                // 1. Guardar archivo localmente para visualización inmediata y soporte sin conexión / fallback
-                                val localFile = File(imagesDir, "${createdPost.id}_${index}_${UUID.randomUUID()}.jpg")
-                                localFile.writeBytes(compressedBytes)
-                                localImagePaths.add(localFile.absolutePath)
-
-                                // 2. Subir a Supabase Storage
+                                // 1. Subir a Supabase Storage y registrar en post_images
                                 val storagePath = "posts/${createdPost.id}/img_${UUID.randomUUID()}.jpg"
                                 val uploadResult = storageRepository.uploadImage(
                                     path = storagePath,
@@ -374,15 +377,27 @@ class CreatePostViewModel @Inject constructor(
                                     contentType = "image/jpeg"
                                 )
 
-                                val pathToRegister = if (uploadResult.isSuccess) storagePath else localFile.absolutePath
-                                servicePostRepository.addPostImage(
-                                    postId = createdPost.id,
-                                    storagePath = pathToRegister,
-                                    position = index + 1
-                                )
+                                if (uploadResult.isSuccess) {
+                                    val dbImgResult = servicePostRepository.addPostImage(
+                                        postId = createdPost.id,
+                                        storagePath = storagePath,
+                                        position = index + 1
+                                    )
+                                    if (dbImgResult.isFailure) {
+                                        imageUploadError = dbImgResult.exceptionOrNull()?.localizedMessage
+                                            ?: "No se pudo registrar la imagen en la base de datos."
+                                    } else {
+                                        val localFile = File(imagesDir, "${createdPost.id}_${index}_${UUID.randomUUID()}.jpg")
+                                        localFile.writeBytes(compressedBytes)
+                                        localImagePaths.add(localFile.absolutePath)
+                                    }
+                                } else {
+                                    imageUploadError = uploadResult.exceptionOrNull()?.localizedMessage
+                                        ?: "No se pudo subir la imagen a Supabase Storage."
+                                }
                             }
-                        } catch (_: Exception) {
-                            // Continuar con siguientes imágenes si alguna falla
+                        } catch (e: Exception) {
+                            imageUploadError = e.localizedMessage ?: "Error al procesar la imagen."
                         }
                     }
 
@@ -390,6 +405,16 @@ class CreatePostViewModel @Inject constructor(
                         postLocalDataSource.savePostImages(createdPost.id, localImagePaths)
                     }
                 }
+            }
+
+            if (imageUploadError != null) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        mensajeError = "La publicación se guardó, pero hubo un error al subir las fotos: $imageUploadError"
+                    )
+                }
+                return@launch
             }
 
             _uiState.update {
