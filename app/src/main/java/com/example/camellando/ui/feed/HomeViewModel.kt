@@ -333,36 +333,43 @@ class HomeViewModel @Inject constructor(
 
                     if (edicion.nuevasFotos.isNotEmpty()) {
                         val imagesDir = File(context.filesDir, "post_images").apply { mkdirs() }
-                        val localImagePaths = mutableListOf<String>()
+                        val fallbackLocalPaths = mutableListOf<String>()
 
                         edicion.nuevasFotos.forEachIndexed { index, uri ->
                             try {
                                 val compressedBytes = comprimirImagen(uri)
                                 if (compressedBytes != null) {
-                                    val localFile = File(imagesDir, "${edicion.postId}_edit_${index}_${UUID.randomUUID()}.jpg")
-                                    localFile.writeBytes(compressedBytes)
-                                    localImagePaths.add(localFile.absolutePath)
-
                                     val storagePath = "posts/${edicion.postId}/img_${UUID.randomUUID()}.jpg"
                                     val uploadResult = storageRepository.uploadImage(
                                         path = storagePath,
                                         bytes = compressedBytes,
                                         contentType = "image/jpeg"
                                     )
-                                    if (uploadResult.isSuccess) {
+                                    val dbImgResult = if (uploadResult.isSuccess) {
                                         servicePostRepository.addPostImage(
                                             postId = edicion.postId,
                                             storagePath = storagePath,
                                             position = edicion.fotos.size + index + 1
                                         )
+                                    } else {
+                                        Result.failure(uploadResult.exceptionOrNull() ?: Exception("Upload failed"))
+                                    }
+                                    if (dbImgResult.isFailure) {
+                                        val localFile = File(imagesDir, "${edicion.postId}_edit_${index}_${UUID.randomUUID()}.jpg")
+                                        localFile.writeBytes(compressedBytes)
+                                        fallbackLocalPaths.add(localFile.absolutePath)
                                     }
                                 }
                             } catch (_: Exception) {}
                         }
 
-                        if (localImagePaths.isNotEmpty()) {
-                            postLocalDataSource.addPostImages(edicion.postId, localImagePaths)
+                        if (fallbackLocalPaths.isNotEmpty()) {
+                            postLocalDataSource.addPostImages(edicion.postId, fallbackLocalPaths)
                         }
+                    }
+
+                    if (edicion.fotos.isEmpty() && edicion.nuevasFotos.isEmpty()) {
+                        postLocalDataSource.savePostImages(edicion.postId, emptyList())
                     }
 
                     postLocalDataSource.savePostTarifa(edicion.postId, edicion.tipoTarifa)
@@ -493,10 +500,11 @@ class HomeViewModel @Inject constructor(
                 )
             }
         val fotosList = if (remoteFotos.isNotEmpty()) {
-            val remoteUrls = remoteFotos.map { it.url }.toSet()
-            remoteFotos + localFotos.filter { it.url !in remoteUrls }
+            // Las fotos remotas en Supabase ya son la fuente de verdad; evitar mezclarlas con rutas locales
+            // porque sus URLs públicas (https://...) nunca coinciden con rutas de archivo locales (/data/...).
+            remoteFotos.distinctBy { it.storagePath }
         } else {
-            localFotos
+            localFotos.distinctBy { it.storagePath }
         }
         val urls = fotosList.map { it.url }
         val imagenPrincipal = urls.firstOrNull()

@@ -386,7 +386,6 @@ class CreatePostViewModel @Inject constructor(
                                     if (dbImgResult.isFailure) {
                                         imageUploadError = dbImgResult.exceptionOrNull()?.localizedMessage
                                             ?: "No se pudo registrar la imagen en la base de datos."
-                                    } else {
                                         val localFile = File(imagesDir, "${createdPost.id}_${index}_${UUID.randomUUID()}.jpg")
                                         localFile.writeBytes(compressedBytes)
                                         localImagePaths.add(localFile.absolutePath)
@@ -394,6 +393,9 @@ class CreatePostViewModel @Inject constructor(
                                 } else {
                                     imageUploadError = uploadResult.exceptionOrNull()?.localizedMessage
                                         ?: "No se pudo subir la imagen a Supabase Storage."
+                                    val localFile = File(imagesDir, "${createdPost.id}_${index}_${UUID.randomUUID()}.jpg")
+                                    localFile.writeBytes(compressedBytes)
+                                    localImagePaths.add(localFile.absolutePath)
                                 }
                             }
                         } catch (e: Exception) {
