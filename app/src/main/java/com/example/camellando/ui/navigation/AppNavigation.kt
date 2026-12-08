@@ -186,8 +186,8 @@ fun AppNavigation() {
                         isSigningOut = profileSettingsState.isSigningOut,
                         signOutError = profileSettingsState.errorMessage,
                         onBack = { navController.popBackStack() },
-                        onViewDetail = {
-                            navController.navigate(Screen.ProviderDetail.createRoute(targetUserId))
+                        onViewDetail = { providerId ->
+                            navController.navigate(Screen.ProviderDetail.createRoute(providerId))
                         }
                     )
                 }
@@ -278,8 +278,8 @@ fun AppNavigation() {
                         onSignOut = profileSettingsViewModel::signOut,
                         isSigningOut = profileSettingsState.isSigningOut,
                         signOutError = profileSettingsState.errorMessage,
-                        onViewDetail = {
-                            navController.navigate(Screen.ProviderDetail.route)
+                        onViewDetail = { providerId ->
+                            navController.navigate(Screen.ProviderDetail.createRoute(providerId))
                         }
                     )
                     com.example.camellando.ui.components.BottomNavigationBar(navController)
@@ -397,8 +397,8 @@ fun AppNavigation() {
                 onBack = {
                     navController.popBackStack()
                 },
-                onViewDetail = {
-                    navController.navigate(Screen.ProviderDetail.route)
+                onViewDetail = { providerId ->
+                    navController.navigate(Screen.ProviderDetail.createRoute(providerId))
                 }
             )
         }

@@ -394,17 +394,19 @@ private fun HomeContent(
             }
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onNavigateToCreatePost,
-                containerColor = primaryBlue,
-                contentColor = Color.White,
-                shape = CircleShape
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = "Crear publicación",
-                    modifier = Modifier.size(28.dp)
-                )
+            if (uiState.canCreatePost) {
+                FloatingActionButton(
+                    onClick = onNavigateToCreatePost,
+                    containerColor = primaryBlue,
+                    contentColor = Color.White,
+                    shape = CircleShape
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = "Crear publicación",
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
             }
         },
         containerColor = Color(0xFFF8FAFC)

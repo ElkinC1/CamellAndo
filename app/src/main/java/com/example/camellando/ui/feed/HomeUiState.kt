@@ -2,6 +2,7 @@ package com.example.camellando.ui.feed
 
 import android.net.Uri
 import androidx.annotation.DrawableRes
+import com.example.camellando.data.model.UserRole
 
 data class FotoPostModel(
     val id: String = "",
@@ -105,5 +106,9 @@ data class HomeUiState(
     val postIdParaEliminar: String? = null,
     val menuAbiertoPostId: String? = null,
     val edicionPostState: EditarPostUiState? = null,
-    val currentUserId: String? = null
-)
+    val currentUserId: String? = null,
+    val currentUserRole: UserRole? = null
+) {
+    val canCreatePost: Boolean
+        get() = currentUserRole == UserRole.PROVIDER
+}

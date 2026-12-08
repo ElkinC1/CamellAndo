@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.camellando.data.model.AccountStatus
 import com.example.camellando.data.model.Profile
+import com.example.camellando.data.model.UserRole
 
 private val PortfolioBackground = Color(0xFFF3F4F6)
 private val PortfolioBlue = Color(0xFF2563EB)
@@ -49,6 +50,19 @@ fun ProviderDetailScreen(
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = PortfolioBlue)
+            }
+        } else if (uiState.profile?.role != UserRole.PROVIDER) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Las cuentas de cliente no tienen portafolio de publicaciones.",
+                    color = PortfolioMuted,
+                    fontSize = 14.sp
+                )
             }
         } else {
             Column(
