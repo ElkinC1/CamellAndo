@@ -13,6 +13,7 @@ import com.example.camellando.data.model.AuthSessionState
 import com.example.camellando.data.model.PostComment
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.model.ServicePost
+import com.example.camellando.data.model.UserRole
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.ServicePostRepository
@@ -105,12 +106,15 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 val currentUserId = authRepository.getCurrentUserId().getOrNull()
+                val currentProfile = currentUserId?.let { getProfileCached(it) }
+                val currentUserRole = currentProfile?.role
                 val feedResult = servicePostRepository.getFeed()
                 if (feedResult.isFailure) {
-                    return@withContext Triple(
-                        currentUserId,
-                        emptyList<ServicioModel>(),
-                        feedResult.exceptionOrNull()?.localizedMessage
+                    return@withContext FeedLoadResult(
+                        currentUserId = currentUserId,
+                        currentUserRole = currentUserRole,
+                        servicios = emptyList(),
+                        errorMessage = feedResult.exceptionOrNull()?.localizedMessage
                             ?: "Error al cargar las publicaciones."
                     )
                 }
@@ -120,27 +124,32 @@ class HomeViewModel @Inject constructor(
                 preloadProfiles(posts.map { it.providerId })
                 val listaServicios = coroutineScope {
                     posts.map { post ->
-                        async { mapearPostAServicio(post, currentUserId) }
+                        async { mapearPostAServicio(post, currentUserId, currentUserRole) }
                     }.awaitAll()
                 }
-                Triple(currentUserId, listaServicios, null)
+                FeedLoadResult(
+                    currentUserId = currentUserId,
+                    currentUserRole = currentUserRole,
+                    servicios = listaServicios,
+                    errorMessage = null
+                )
             }
 
-            val (currentUserId, listaServicios, errorMsg) = result
             _uiState.update { state ->
                 val activeCommentsPost = state.postParaComentarios?.let { modalPost ->
-                    listaServicios.find { it.id == modalPost.id } ?: modalPost
+                    result.servicios.find { it.id == modalPost.id } ?: modalPost
                 }
                 val activeReactionsPost = state.postParaReacciones?.let { reactionPost ->
-                    listaServicios.find { it.id == reactionPost.id } ?: reactionPost
+                    result.servicios.find { it.id == reactionPost.id } ?: reactionPost
                 }
                 state.copy(
-                    currentUserId = currentUserId,
-                    publicaciones = if (errorMsg == null) listaServicios else state.publicaciones,
+                    currentUserId = result.currentUserId,
+                    currentUserRole = result.currentUserRole,
+                    publicaciones = if (result.errorMessage == null) result.servicios else state.publicaciones,
                     postParaComentarios = activeCommentsPost,
                     postParaReacciones = activeReactionsPost,
                     isLoading = false,
-                    errorMessage = errorMsg
+                    errorMessage = result.errorMessage
                 )
             }
         }
@@ -462,7 +471,18 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private suspend fun mapearPostAServicio(post: ServicePost, currentUserId: String?): ServicioModel = coroutineScope {
+    private data class FeedLoadResult(
+        val currentUserId: String?,
+        val currentUserRole: UserRole?,
+        val servicios: List<ServicioModel>,
+        val errorMessage: String?
+    )
+
+    private suspend fun mapearPostAServicio(
+        post: ServicePost,
+        currentUserId: String?,
+        currentUserRole: UserRole?
+    ): ServicioModel = coroutineScope {
         val imagesDeferred = async { servicePostRepository.getPostImages(post.id) }
         val likesDeferred = async { servicePostRepository.getPostLikes(post.id) }
         val commentsDeferred = async { servicePostRepository.getPostComments(post.id) }
@@ -573,7 +593,9 @@ class HomeViewModel @Inject constructor(
             comentariosList = comentariosTree,
             estaDisponibleHoy = true,
             esGuardado = isSavedDeferred.await(),
-            esPropia = currentUserId != null && post.providerId == currentUserId
+            esPropia = currentUserId != null &&
+                post.providerId == currentUserId &&
+                currentUserRole == UserRole.PROVIDER
         )
     }
 

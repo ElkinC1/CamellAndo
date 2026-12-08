@@ -83,6 +83,22 @@ class CreatePostViewModel @Inject constructor(
 
             val displayName = profile.displayName.trim().ifBlank { "Usuario" }
             val initial = displayName.first().uppercase()
+            val isProvider = profile.role == com.example.camellando.data.model.UserRole.PROVIDER
+            if (!isProvider) {
+                _uiState.update { current ->
+                    current.copy(
+                        autor = displayName,
+                        autorInicial = initial,
+                        isLoadingProfile = false,
+                        isProviderRole = false,
+                        profesionesPerfil = emptyList(),
+                        categoriasDisponibles = emptyList(),
+                        categoria = "",
+                        errorPerfilProfesiones = "Solo los prestadores de servicios pueden crear publicaciones."
+                    )
+                }
+                return@launch
+            }
             val profesiones = parsearProfesiones(profile.occupation)
             val categorias = construirCategoriasPermitidas(profesiones)
 
@@ -101,6 +117,7 @@ class CreatePostViewModel @Inject constructor(
                     autor = displayName,
                     autorInicial = initial,
                     isLoadingProfile = false,
+                    isProviderRole = true,
                     profesionesPerfil = profesiones,
                     categoriasDisponibles = categorias,
                     categoria = categoriaSeleccionada,
@@ -289,6 +306,20 @@ class CreatePostViewModel @Inject constructor(
             // Revalidar contra el perfil en Supabase antes de crear la publicación
             val freshProfile = withContext(Dispatchers.IO) {
                 profileRepository.getProfile(userId).getOrNull()
+            }
+            if (freshProfile?.role != com.example.camellando.data.model.UserRole.PROVIDER) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isProviderRole = false,
+                        profesionesPerfil = emptyList(),
+                        categoriasDisponibles = emptyList(),
+                        categoria = "",
+                        errorPerfilProfesiones = "Solo los prestadores de servicios pueden crear publicaciones.",
+                        mensajeError = "Solo los prestadores de servicios pueden crear publicaciones."
+                    )
+                }
+                return@launch
             }
             val freshProfesiones = parsearProfesiones(freshProfile?.occupation)
             val freshCategorias = construirCategoriasPermitidas(freshProfesiones)

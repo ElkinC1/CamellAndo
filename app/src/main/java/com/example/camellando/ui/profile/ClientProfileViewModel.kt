@@ -22,6 +22,7 @@ import javax.inject.Inject
 
 data class ClientContractItem(
     val id: String,
+    val providerId: String,
     val providerName: String,
     val providerProfession: String,
     val statusLabel: String,
@@ -90,6 +91,7 @@ class ClientProfileViewModel @Inject constructor(
                                     val myReview = reviews.firstOrNull { it.reviewerId == targetUserId } ?: reviews.firstOrNull()
                                     ClientContractItem(
                                         id = contract.id,
+                                        providerId = contract.providerId,
                                         providerName = providerProfile?.displayName?.ifBlank { null } ?: "Proveedor",
                                         providerProfession = providerProfile?.occupation?.ifBlank { null }
                                             ?: providerProfile?.bio?.ifBlank { null }

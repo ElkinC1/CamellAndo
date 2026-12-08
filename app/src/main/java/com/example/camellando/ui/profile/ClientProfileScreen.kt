@@ -31,7 +31,7 @@ fun ClientProfileScreen(
     onSignOut: () -> Unit = {},
     isSigningOut: Boolean = false,
     signOutError: String? = null,
-    onViewDetail: () -> Unit = {}
+    onViewDetail: (String) -> Unit = {}
 ) {
     val state by (viewModel?.uiState ?: kotlinx.coroutines.flow.MutableStateFlow(ClientProfileUiState(isLoading = false)))
         .collectAsStateWithLifecycle()
@@ -374,16 +374,18 @@ fun ClientProfileScreen(
                                     modifier = Modifier.weight(1f)
                                 )
 
-                                TextButton(
-                                    onClick = onViewDetail,
-                                    contentPadding = PaddingValues(0.dp)
-                                ) {
-                                    Text(
-                                        "Ver detalle ›",
-                                        color = ClientBlue,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                if (contract.providerId.isNotBlank()) {
+                                    TextButton(
+                                        onClick = { onViewDetail(contract.providerId) },
+                                        contentPadding = PaddingValues(0.dp)
+                                    ) {
+                                        Text(
+                                            "Ver detalle ›",
+                                            color = ClientBlue,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                 }
                             }
                         }

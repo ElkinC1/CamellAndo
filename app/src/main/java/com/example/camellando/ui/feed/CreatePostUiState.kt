@@ -14,6 +14,7 @@ data class CreatePostUiState(
     val profesionesPerfil: List<String> = emptyList(),
     val categoriasDisponibles: List<String> = emptyList(),
     val isLoadingProfile: Boolean = true,
+    val isProviderRole: Boolean = false,
     val errorPerfilProfesiones: String? = null,
     val tiposTarifaDisponibles: List<String> = listOf("Por trabajo", "Por hora", "Por cita"),
     val fotosSeleccionadas: List<Uri> = emptyList(),
@@ -34,6 +35,7 @@ data class CreatePostUiState(
     val puedePublicar: Boolean
         get() = !isLoading &&
             !isLoadingProfile &&
+            isProviderRole &&
             tieneProfesionesRegistradas &&
             categoriaPermitida &&
             (titulo.isNotBlank() || descripcion.isNotBlank() || fotosSeleccionadas.isNotEmpty())
