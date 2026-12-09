@@ -24,8 +24,6 @@ class LoginViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
-    private val _authenticatedRole = MutableStateFlow<UserRole?>(null)
-    val authenticatedRole: StateFlow<UserRole?> = _authenticatedRole.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -40,9 +38,8 @@ class LoginViewModel @Inject constructor(
 
     fun onLoginNavigationHandled() {
         _uiState.update {
-            it.copy(loginSucceeded = false, requiresGoogleProfileCompletion = false)
+            it.copy(loginSucceeded = false, requiresGoogleProfileCompletion = false, authenticatedRole = null)
         }
-        _authenticatedRole.value = null
     }
 
     fun onEmailChange(email: String) {
@@ -50,7 +47,8 @@ class LoginViewModel @Inject constructor(
             it.copy(
                 email = email,
                 errorMessage = null,
-                loginSucceeded = false
+                loginSucceeded = false,
+                authenticatedRole = null
             )
         }
     }
@@ -60,7 +58,8 @@ class LoginViewModel @Inject constructor(
             it.copy(
                 password = password,
                 errorMessage = null,
-                loginSucceeded = false
+                loginSucceeded = false,
+                authenticatedRole = null
             )
         }
     }
@@ -98,7 +97,7 @@ class LoginViewModel @Inject constructor(
 
             else -> {
                 _uiState.update {
-                    it.copy(isLoading = true, errorMessage = null, loginSucceeded = false)
+                    it.copy(isLoading = true, errorMessage = null, loginSucceeded = false, authenticatedRole = null)
                 }
                 viewModelScope.launch {
                     val signInResult = authRepository.signIn(email, state.password)
@@ -124,7 +123,7 @@ class LoginViewModel @Inject constructor(
     fun onGoogleLoginClick() {
         googleSignInPending = false
         _uiState.update {
-            it.copy(isGoogleLoading = true, errorMessage = null, loginSucceeded = false)
+            it.copy(isGoogleLoading = true, errorMessage = null, loginSucceeded = false, authenticatedRole = null)
         }
         viewModelScope.launch {
             val currentUserResult = authRepository.getCurrentUserId()
@@ -176,12 +175,12 @@ class LoginViewModel @Inject constructor(
                     profile.birthDate.isNullOrBlank() ||
                     profile.identification.isNullOrBlank()
                 )
-            _authenticatedRole.value = profile.role
             _uiState.update {
                 it.copy(
                     isLoading = false,
                     isGoogleLoading = false,
                     loginSucceeded = true,
+                    authenticatedRole = profile.role,
                     requiresGoogleProfileCompletion = needsGoogleProfileCompletion
                 )
             }
@@ -192,6 +191,7 @@ class LoginViewModel @Inject constructor(
                     isLoading = false,
                     isGoogleLoading = false,
                     loginSucceeded = false,
+                    authenticatedRole = null,
                     errorMessage = "No se encontró el perfil de esta cuenta. ${profileResult.exceptionOrNull()?.localizedMessage.orEmpty()}"
                 )
             }

@@ -210,10 +210,13 @@ class ProviderCvViewModel @Inject constructor(
                 return@launch
             }
 
-            val bytes = runCatching {
-                contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("No se pudo leer el archivo seleccionado.")
-            }.getOrElse { error ->
+            val bytesResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("No se pudo leer el archivo seleccionado.")
+                }
+            }
+            val bytes = bytesResult.getOrElse { error ->
                 _uiState.update {
                     it.copy(isUploading = false, errorMessage = error.message ?: "No se pudo leer el CV.")
                 }

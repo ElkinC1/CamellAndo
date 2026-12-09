@@ -40,7 +40,6 @@ fun LoginScreen(
     onLoginSuccess: (com.example.camellando.data.model.UserRole) -> Unit = {}
 ) {
     val uiState by loginViewModel.uiState.collectAsStateWithLifecycle()
-    val authenticatedRole by loginViewModel.authenticatedRole.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.loginSucceeded) {
         if (uiState.loginSucceeded) {
@@ -49,7 +48,7 @@ fun LoginScreen(
             if (requiresProfileCompletion) {
                 onGoogleProfileSetupRequired()
             } else {
-                authenticatedRole?.let(onLoginSuccess)
+                uiState.authenticatedRole?.let(onLoginSuccess)
             }
         }
     }

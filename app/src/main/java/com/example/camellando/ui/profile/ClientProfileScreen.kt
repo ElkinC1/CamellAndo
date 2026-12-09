@@ -25,7 +25,7 @@ private val ClientGray = Color(0xFF64748B)
 
 @Composable
 fun ClientProfileScreen(
-    viewModel: ClientProfileViewModel? = null,
+    viewModel: ClientProfileViewModel,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onSignOut: () -> Unit = {},
@@ -33,8 +33,7 @@ fun ClientProfileScreen(
     signOutError: String? = null,
     onViewDetail: (String) -> Unit = {}
 ) {
-    val state by (viewModel?.uiState ?: kotlinx.coroutines.flow.MutableStateFlow(ClientProfileUiState(isLoading = false)))
-        .collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = state.profile
     val initials = profile?.displayName.orEmpty().split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("")
     Column(

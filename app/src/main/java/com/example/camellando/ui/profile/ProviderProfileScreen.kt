@@ -52,7 +52,7 @@ private val ProfileGold = Color(0xFFF59E0B)
 @Composable
 fun ProviderProfileScreen(
     modifier: Modifier = Modifier,
-    cvViewModel: ProviderCvViewModel? = null,
+    cvViewModel: ProviderCvViewModel,
     onBack: (() -> Unit)? = null,
     onNavigateToPortfolio: () -> Unit = {},
     onSignOut: () -> Unit = {},
@@ -60,10 +60,9 @@ fun ProviderProfileScreen(
     signOutError: String? = null
 ) {
     val context = LocalContext.current
-    val cvState by (cvViewModel?.uiState ?: kotlinx.coroutines.flow.MutableStateFlow(ProviderCvUiState(false)))
-        .collectAsStateWithLifecycle()
+    val cvState by cvViewModel.uiState.collectAsStateWithLifecycle()
     val selectCv = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null && cvViewModel != null) cvViewModel.uploadCv(uri, context.contentResolver)
+        if (uri != null) cvViewModel.uploadCv(uri, context.contentResolver)
     }
     LaunchedEffect(cvState.cvUrl) {
         val url = cvState.cvUrl ?: return@LaunchedEffect
@@ -72,7 +71,7 @@ fun ProviderProfileScreen(
         }.onFailure {
             android.widget.Toast.makeText(context, "No se pudo abrir el CV.", android.widget.Toast.LENGTH_LONG).show()
         }
-        cvViewModel?.onCvUrlHandled()
+        cvViewModel.onCvUrlHandled()
     }
     if (cvState.isLoading && cvState.profile == null) {
         Box(
@@ -144,7 +143,7 @@ fun ProviderProfileScreen(
         ProviderCvCard(
             state = cvState,
             onSelectCv = { selectCv.launch("application/pdf") },
-            onOpenCv = { cvViewModel?.openCv() }
+            onOpenCv = { cvViewModel.openCv() }
         )
         Spacer(modifier = Modifier.height(12.dp))
         PortfolioSummary(onViewPortfolio = {onNavigateToPortfolio()})
