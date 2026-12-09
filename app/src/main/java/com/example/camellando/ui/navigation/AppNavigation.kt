@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -17,6 +19,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.camellando.ui.auth.*
+import com.example.camellando.data.model.AuthSessionState
 import com.example.camellando.ui.chat.*
 import com.example.camellando.ui.feed.*
 import com.example.camellando.ui.negotiation.*
@@ -27,6 +30,8 @@ import com.example.camellando.ui.search.*
 fun AppNavigation() {
     val navController = rememberNavController()
     val loginViewModel: LoginViewModel = hiltViewModel()
+    val sessionViewModel: SessionViewModel = hiltViewModel()
+    val sessionState by sessionViewModel.sessionState.collectAsStateWithLifecycle()
     val registerViewModel: RegisterViewModel = hiltViewModel()
     val registerUiState by registerViewModel.uiState.collectAsStateWithLifecycle()
     val profileSettingsViewModel: ProfileSettingsViewModel = hiltViewModel()
@@ -53,8 +58,55 @@ fun AppNavigation() {
 
     NavHost(
         navController = navController,
-        startDestination = Screen.Login.route
+        startDestination = Screen.SessionGate.route
     ) {
+        composable(Screen.SessionGate.route) {
+            LaunchedEffect(sessionState) {
+                val destination = when (sessionState) {
+                    is AuthSessionState.SignedIn -> Screen.Home.route
+                    AuthSessionState.SignedOut -> Screen.Login.route
+                    AuthSessionState.Checking,
+                    AuthSessionState.SessionUnavailable -> null
+                }
+                if (destination != null) {
+                    navController.navigate(destination) {
+                        popUpTo(Screen.SessionGate.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+
+            when (sessionState) {
+                AuthSessionState.Checking -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                AuthSessionState.SessionUnavailable -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                    ) {
+                        Text("No se pudo comprobar la sesión.")
+                        Button(onClick = {
+                            navController.navigate(Screen.Login.route) {
+                                popUpTo(Screen.SessionGate.route) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }) {
+                            Text("Ir al inicio de sesión")
+                        }
+                    }
+                }
+                else -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+            }
+        }
+
         composable(Screen.Login.route) {
             LoginScreen(
                 loginViewModel = loginViewModel,

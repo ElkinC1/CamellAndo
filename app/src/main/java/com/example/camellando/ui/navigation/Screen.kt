@@ -1,6 +1,7 @@
 package com.example.camellando.ui.navigation
 
 sealed class Screen(val route: String) {
+    object SessionGate : Screen("session_gate")
     object Login : Screen("login")
     object Register : Screen("register")
     object ServiceProfileSetup : Screen("service_profile_setup")
