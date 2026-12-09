@@ -17,5 +17,29 @@ data class ChatMessageDto(
     val content: String,
 
     @SerialName("created_at")
-    val createdAt: String
+    val createdAt: String,
+
+    @SerialName("edited_at")
+    val editedAt: String? = null,
+
+    @SerialName("deleted_at")
+    val deletedAt: String? = null,
+
+    @SerialName("attachment_path")
+    val attachmentPath: String? = null,
+
+    @SerialName("attachment_name")
+    val attachmentName: String? = null,
+
+    @SerialName("attachment_mime_type")
+    val attachmentMimeType: String? = null,
+
+    @SerialName("attachment_size_bytes")
+    val attachmentSizeBytes: Long? = null,
+
+    @SerialName("delivered_at")
+    val deliveredAt: String? = null,
+
+    @SerialName("read_at")
+    val readAt: String? = null
 )

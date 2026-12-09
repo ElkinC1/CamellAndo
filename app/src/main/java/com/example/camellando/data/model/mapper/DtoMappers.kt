@@ -129,7 +129,9 @@ fun ChatDto.toDomain(): Chat =
         id = id,
         userAId = userAId,
         userBId = userBId,
-        createdAt = createdAt
+        createdAt = createdAt,
+        userALastReadAt = userALastReadAt,
+        userBLastReadAt = userBLastReadAt
     )
 
 fun ChatMessageDto.toDomain(): ChatMessage =
@@ -138,7 +140,15 @@ fun ChatMessageDto.toDomain(): ChatMessage =
         chatId = chatId,
         senderId = senderId,
         content = content,
-        createdAt = createdAt
+        createdAt = createdAt,
+        editedAt = editedAt,
+        deletedAt = deletedAt,
+        attachmentPath = attachmentPath,
+        attachmentName = attachmentName,
+        attachmentMimeType = attachmentMimeType,
+        attachmentSizeBytes = attachmentSizeBytes,
+        deliveredAt = deliveredAt,
+        readAt = readAt
     )
 
 fun PortfolioDto.toDomain(): Portfolio =

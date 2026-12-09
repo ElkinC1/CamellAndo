@@ -30,6 +30,8 @@ import com.example.camellando.ui.search.*
 fun AppNavigation() {
     val navController = rememberNavController()
     val loginViewModel: LoginViewModel = hiltViewModel()
+    val chatViewModel: ChatViewModel = hiltViewModel()
+    val chatUiState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val sessionViewModel: SessionViewModel = hiltViewModel()
     val sessionState by sessionViewModel.sessionState.collectAsStateWithLifecycle()
     val registerViewModel: RegisterViewModel = hiltViewModel()
@@ -54,6 +56,17 @@ fun AppNavigation() {
             }
             profileSettingsViewModel.onNavigationHandled()
         }
+    }
+
+    LaunchedEffect(sessionState) {
+        if (sessionState is AuthSessionState.SignedIn) {
+            chatViewModel.cargarChats()
+        }
+    }
+
+    val navigateToChatWithUser: (String) -> Unit = { otherUserId ->
+        chatViewModel.iniciarChatCon(otherUserId)
+        navController.navigate(Screen.Chat.route) { launchSingleTop = true }
     }
 
     NavHost(
@@ -248,6 +261,7 @@ fun AppNavigation() {
                     ProviderProfileScreen(
                         cvViewModel = providerCvViewModel,
                         onBack = { navController.popBackStack() },
+                        onStartChat = navigateToChatWithUser,
                         onNavigateToPortfolio = {
                             navController.navigate(
                                 Screen.ProviderDetail.createRoute(cvState.profile?.id ?: targetUserId)
@@ -284,6 +298,8 @@ fun AppNavigation() {
                 onNavigateToProviderProfile = { providerId ->
                     navController.navigate(Screen.ProviderProfile.createRoute(providerId))
                 },
+                onContactarProveedor = navigateToChatWithUser,
+                unreadMessagesCount = chatUiState.unreadMessagesCount,
                 onNavigateToChat = {
                     navController.navigate(Screen.Chat.route)
                 },
@@ -318,7 +334,7 @@ fun AppNavigation() {
                             isSigningOut = profileSettingsState.isSigningOut,
                             signOutError = profileSettingsState.errorMessage
                         )
-                        com.example.camellando.ui.components.BottomNavigationBar(navController)
+                        com.example.camellando.ui.components.BottomNavigationBar(navController, unreadMessagesCount = chatUiState.unreadMessagesCount)
                     }
                 }
 
@@ -334,7 +350,7 @@ fun AppNavigation() {
                             navController.navigate(Screen.ProviderDetail.createRoute(providerId))
                         }
                     )
-                    com.example.camellando.ui.components.BottomNavigationBar(navController)
+                    com.example.camellando.ui.components.BottomNavigationBar(navController, unreadMessagesCount = chatUiState.unreadMessagesCount)
                 }
             }
         }
@@ -383,7 +399,8 @@ fun AppNavigation() {
                 },
                 onPostClick = { postId ->
                     navController.navigate(Screen.ServicePostDetail.createRoute(postId))
-                }
+                },
+                unreadMessagesCount = chatUiState.unreadMessagesCount
             )
         }
 
@@ -395,6 +412,10 @@ fun AppNavigation() {
                 onBack = { navController.popBackStack() },
                 onProviderClick = { providerId ->
                     navController.navigate(Screen.ProviderProfile.createRoute(providerId))
+                },
+                onStartChat = navigateToChatWithUser,
+                onCotizar = {
+                    navController.navigate(Screen.CreateOffer.route) { launchSingleTop = true }
                 }
             )
         }
@@ -472,10 +493,12 @@ fun AppNavigation() {
 
         composable(Screen.Chat.route) {
             ChatScreen(
+                viewModel = chatViewModel,
                 navController = navController,
                 onBack = {
                     navController.popBackStack()
-                }
+                },
+                unreadMessagesCount = chatUiState.unreadMessagesCount
             )
         }
 

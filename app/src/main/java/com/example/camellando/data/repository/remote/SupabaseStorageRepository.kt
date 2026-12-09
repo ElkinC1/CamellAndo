@@ -71,9 +71,56 @@ class SupabaseStorageRepository @Inject constructor(
         Unit
     }
 
+    override suspend fun uploadChatAttachment(
+        path: String,
+        bytes: ByteArray,
+        contentType: String
+    ): Result<String> = repositorySafeCall {
+        require(bytes.isNotEmpty()) { "El archivo está vacío." }
+        require(bytes.size <= MAX_CHAT_ATTACHMENT_BYTES) { "El archivo supera el límite de 20 MB." }
+        require(isAllowedChatMimeType(contentType)) { "Este tipo de archivo no está permitido." }
+        val userId = supabase.auth.currentUserOrNull()?.id
+            ?: error("Inicia sesión nuevamente para enviar archivos.")
+        require(path.startsWith("$userId/")) { "El archivo debe guardarse en la carpeta del usuario autenticado." }
+        supabase.storage.from(CHAT_ATTACHMENTS_BUCKET).upload(path, bytes) {
+            upsert = false
+            this.contentType = ContentType.parse(contentType)
+        }
+        path
+    }
+
+    override suspend fun createChatAttachmentSignedUrl(
+        path: String,
+        expiresInSeconds: Long
+    ): Result<String> = repositorySafeCall {
+        require(expiresInSeconds > 0) { "La duración del enlace debe ser positiva." }
+        supabase.storage.from(CHAT_ATTACHMENTS_BUCKET)
+            .createSignedUrl(path, expiresInSeconds.seconds)
+    }
+
+    override suspend fun deleteChatAttachment(path: String): Result<Unit> = repositorySafeCall {
+        supabase.storage.from(CHAT_ATTACHMENTS_BUCKET).delete(path)
+        Unit
+    }
+
+    private fun isAllowedChatMimeType(mimeType: String): Boolean =
+        mimeType.startsWith("image/") || mimeType.startsWith("video/") || mimeType.startsWith("audio/") ||
+            mimeType in setOf(
+                "application/pdf",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.ms-excel",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.ms-powerpoint",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                "text/plain"
+            )
+
     private companion object {
         const val IMAGES_BUCKET = "camellando-images"
         const val CV_BUCKET = "provider-cvs"
+        const val CHAT_ATTACHMENTS_BUCKET = "chat-attachments"
         const val PDF_CONTENT_TYPE = "application/pdf"
+        const val MAX_CHAT_ATTACHMENT_BYTES = 20 * 1024 * 1024
     }
 }

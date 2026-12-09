@@ -12,5 +12,17 @@ data class CreateChatMessageDto(
     val senderId: String,
 
     @SerialName("body")
-    val content: String
+    val content: String,
+
+    @SerialName("attachment_path")
+    val attachmentPath: String? = null,
+
+    @SerialName("attachment_name")
+    val attachmentName: String? = null,
+
+    @SerialName("attachment_mime_type")
+    val attachmentMimeType: String? = null,
+
+    @SerialName("attachment_size_bytes")
+    val attachmentSizeBytes: Long? = null
 )

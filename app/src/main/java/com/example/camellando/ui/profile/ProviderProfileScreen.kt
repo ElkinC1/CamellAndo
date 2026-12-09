@@ -54,6 +54,7 @@ fun ProviderProfileScreen(
     modifier: Modifier = Modifier,
     cvViewModel: ProviderCvViewModel,
     onBack: (() -> Unit)? = null,
+    onStartChat: (String) -> Unit = {},
     onNavigateToPortfolio: () -> Unit = {},
     onSignOut: () -> Unit = {},
     isSigningOut: Boolean = false,
@@ -139,6 +140,15 @@ fun ProviderProfileScreen(
                 isSigningOut = isSigningOut,
                 signOutError = signOutError
             )
+        }
+        if (!cvState.isOwnProfile) {
+            Button(
+                onClick = { cvState.profile?.id?.let(onStartChat) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                enabled = !cvState.isLoading
+            ) {
+                Text("Enviar mensaje")
+            }
         }
         ProviderCvCard(
             state = cvState,

@@ -26,6 +26,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +51,9 @@ private val PostDetailBackground = Color(0xFFF5F7FB)
 fun ServicePostDetailScreen(
     viewModel: ServicePostDetailViewModel = hiltViewModel(),
     onBack: () -> Unit,
-    onProviderClick: (String) -> Unit
+    onProviderClick: (String) -> Unit,
+    onStartChat: (String) -> Unit,
+    onCotizar: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -185,58 +188,77 @@ fun ServicePostDetailScreen(
 
                     item {
                         val provider = state.provider
-                        Surface(
-                            color = Color.White,
-                            shape = RoundedCornerShape(20.dp),
-                            shadowElevation = 1.dp
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Surface(
+                                color = Color.White,
+                                shape = RoundedCornerShape(20.dp),
+                                shadowElevation = 1.dp
                             ) {
-                                Box(
+                                Row(
                                     modifier = Modifier
-                                        .size(48.dp)
-                                        .background(PostDetailBlue, CircleShape),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        provider?.displayName?.firstOrNull()?.uppercase() ?: "P",
-                                        color = Color.White,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        provider?.displayName?.ifBlank { null } ?: "Prestador",
-                                        color = Color(0xFF111827),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            Icons.Default.LocationOn,
-                                            contentDescription = null,
-                                            tint = PostDetailMuted,
-                                            modifier = Modifier.size(14.dp)
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .background(PostDetailBlue, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
-                                            provider?.location?.ifBlank { null } ?: "Ecuador",
-                                            color = PostDetailMuted,
-                                            fontSize = 12.sp
+                                            provider?.displayName?.firstOrNull()?.uppercase() ?: "P",
+                                            color = Color.White,
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            provider?.displayName?.ifBlank { null } ?: "Prestador",
+                                            color = Color(0xFF111827),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                Icons.Default.LocationOn,
+                                                contentDescription = null,
+                                                tint = PostDetailMuted,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                provider?.location?.ifBlank { null } ?: "Ecuador",
+                                                color = PostDetailMuted,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { onProviderClick(post.providerId) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = PostDetailBlue),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Text("Ver perfil", fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(
+                                    onClick = { onStartChat(post.providerId) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("Contactar")
                                 }
                                 Button(
-                                    onClick = { onProviderClick(post.providerId) },
+                                    onClick = onCotizar,
+                                    modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(containerColor = PostDetailBlue),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text("Ver perfil", fontSize = 12.sp)
+                                    Text("Cotizar")
                                 }
                             }
                         }

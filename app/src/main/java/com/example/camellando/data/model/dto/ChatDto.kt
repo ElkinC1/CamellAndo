@@ -14,5 +14,11 @@ data class ChatDto(
     val userBId: String,
 
     @SerialName("created_at")
-    val createdAt: String
+    val createdAt: String,
+
+    @SerialName("user_a_last_read_at")
+    val userALastReadAt: String? = null,
+
+    @SerialName("user_b_last_read_at")
+    val userBLastReadAt: String? = null
 )

@@ -19,7 +19,8 @@ import com.example.camellando.ui.navigation.Screen
 @Composable
 fun BottomNavigationBar(
     navController: NavController,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    unreadMessagesCount: Int = 0
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
@@ -47,7 +48,8 @@ fun BottomNavigationBar(
                 }
             }
         },
-        modifier = modifier
+        modifier = modifier,
+        unreadMessagesCount = unreadMessagesCount
     )
 }
 
@@ -55,7 +57,8 @@ fun BottomNavigationBar(
 fun BottomNavigationBar(
     currentRoute: String,
     onNavigate: (Screen) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    unreadMessagesCount: Int = 0
 ) {
     val primaryBlue = Color(0xFF1E60F9)
 
@@ -80,7 +83,15 @@ fun BottomNavigationBar(
         NavigationBarItem(
             selected = currentRoute == Screen.Chat.route,
             onClick = { onNavigate(Screen.Chat) },
-            icon = { Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Mensajes") },
+            icon = {
+                BadgedBox(badge = {
+                    if (unreadMessagesCount > 0) Badge {
+                        Text(if (unreadMessagesCount > 99) "99+" else unreadMessagesCount.toString())
+                    }
+                }) {
+                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Mensajes")
+                }
+            },
             label = { Text("Mensajes", fontSize = 11.sp) },
             colors = NavigationBarItemDefaults.colors(
                 selectedIconColor = primaryBlue,

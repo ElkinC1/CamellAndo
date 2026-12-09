@@ -41,6 +41,7 @@ fun SearchScreen(
     onNavigateMenu: () -> Unit = {},
     onProviderClick: (String) -> Unit = {},
     onPostClick: (String) -> Unit = {},
+    unreadMessagesCount: Int = 0,
     onNavigate: (Screen) -> Unit = { screen ->
         when (screen) {
             Screen.Home -> onNavigateHome()
@@ -269,11 +270,12 @@ fun SearchScreen(
         }
 
         if (navController != null) {
-            BottomNavigationBar(navController = navController)
+            BottomNavigationBar(navController = navController, unreadMessagesCount = unreadMessagesCount)
         } else {
             BottomNavigationBar(
                 currentRoute = Screen.Search.route,
-                onNavigate = onNavigate
+                onNavigate = onNavigate,
+                unreadMessagesCount = unreadMessagesCount
             )
         }
     }

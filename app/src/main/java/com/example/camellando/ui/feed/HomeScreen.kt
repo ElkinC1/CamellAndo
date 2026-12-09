@@ -81,8 +81,10 @@ fun HomeScreen(
     onNavigateToProfile: () -> Unit = {},
     onNavigateToMyProfile: () -> Unit = onNavigateToProfile,
     onNavigateToProviderProfile: (String) -> Unit = {},
+    onContactarProveedor: (String) -> Unit = {},
     onNavigateToChat: () -> Unit = {},
     onNavigateToOfferReceived: () -> Unit = {},
+    unreadMessagesCount: Int = 0,
     onNavigate: (Screen) -> Unit = { screen ->
         when (screen) {
             Screen.Chat -> onNavigateToChat()
@@ -159,9 +161,11 @@ fun HomeScreen(
         onNavigateToProfile = onNavigateToProfile,
         onNavigateToMyProfile = onNavigateToMyProfile,
         onNavigateToProviderProfile = onNavigateToProviderProfile,
+        onContactarProveedor = onContactarProveedor,
         onNavigateToChat = onNavigateToChat,
         onNavigateToOfferReceived = onNavigateToOfferReceived,
         onNavigate = onNavigate,
+        unreadMessagesCount = unreadMessagesCount,
         onDismissAlerta = viewModel::ocultarAlertaPublicacionCreada
     )
 }
@@ -218,9 +222,11 @@ private fun HomeContent(
     onNavigateToProfile: () -> Unit,
     onNavigateToMyProfile: () -> Unit = onNavigateToProfile,
     onNavigateToProviderProfile: (String) -> Unit,
+    onContactarProveedor: (String) -> Unit = {},
     onNavigateToChat: () -> Unit,
     onNavigateToOfferReceived: () -> Unit = {},
     onNavigate: (Screen) -> Unit = {},
+    unreadMessagesCount: Int = 0,
     onDismissAlerta: () -> Unit = {}
 ) {
     val primaryBlue = Color(0xFF1E60F9)
@@ -385,11 +391,12 @@ private fun HomeContent(
         },
         bottomBar = {
             if (navController != null) {
-                BottomNavigationBar(navController = navController)
+                BottomNavigationBar(navController = navController, unreadMessagesCount = unreadMessagesCount)
             } else {
                 BottomNavigationBar(
                     currentRoute = Screen.Home.route,
-                    onNavigate = onNavigate
+                    onNavigate = onNavigate,
+                    unreadMessagesCount = unreadMessagesCount
                 )
             }
         },
@@ -481,7 +488,8 @@ private fun HomeContent(
                             TarjetaServicioFeed(
                                 servicio = servicio,
                                 isMenuExpanded = uiState.menuAbiertoPostId == servicio.id,
-                                onClick = { onNavigateToDetail(servicio.id) },
+                                onContactar = { onContactarProveedor(servicio.providerId) },
+                                onCotizar = { onNavigateToDetail(servicio.id) },
                                 onToggleGuardar = { onToggleGuardar(servicio.id) },
                                 onToggleLike = { onToggleLike(servicio.id) },
                                 onDoubleTapLike = { onDoubleTapLike(servicio.id) },
@@ -683,7 +691,8 @@ private fun HomeContent(
 private fun TarjetaServicioFeed(
     servicio: ServicioModel,
     isMenuExpanded: Boolean = false,
-    onClick: () -> Unit,
+    onContactar: () -> Unit,
+    onCotizar: () -> Unit,
     onToggleGuardar: () -> Unit,
     onToggleLike: () -> Unit,
     onDoubleTapLike: () -> Unit = {},
@@ -1188,29 +1197,28 @@ private fun TarjetaServicioFeed(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Botón Contactar y Cotizar
-            Button(
-                onClick = onClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = primaryBlue)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = onContactar,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
                     Icon(
                         Icons.Outlined.QuestionAnswer,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text("Contactar", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Text(
-                        "Contactar y Cotizar",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                Button(
+                    onClick = onCotizar,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = primaryBlue)
+                ) {
+                    Text("Cotizar", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
