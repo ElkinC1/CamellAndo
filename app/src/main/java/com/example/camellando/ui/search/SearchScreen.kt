@@ -39,7 +39,8 @@ fun SearchScreen(
     onNavigateMessages: () -> Unit = {},
     onNavigateProfile: () -> Unit = {},
     onNavigateMenu: () -> Unit = {},
-    onProviderClick: () -> Unit = {},
+    onProviderClick: (String) -> Unit = {},
+    onPostClick: (String) -> Unit = {},
     onNavigate: (Screen) -> Unit = { screen ->
         when (screen) {
             Screen.Home -> onNavigateHome()
@@ -54,16 +55,19 @@ fun SearchScreen(
     val selectedFilter = uiState.selectedFilter
     val priceRange = uiState.priceRange
     val providers = uiState.filteredProviders
+    val posts = uiState.filteredPosts
 
     Column(
         modifier
             .fillMaxSize()
             .background(SearchBg)
     ) {
+        Spacer(Modifier.height(20.dp))
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
@@ -89,8 +93,8 @@ fun SearchScreen(
 
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "OFICIO",
-                            fontSize = 10.sp,
+                            "Buscar",
+                            fontSize = 12.sp,
                             color = SearchMuted,
                             fontWeight = FontWeight.Bold
                         )
@@ -138,29 +142,6 @@ fun SearchScreen(
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
-
-            Box(
-                Modifier
-                    .size(46.dp)
-                    .background(SearchBlue, CircleShape)
-                    .clickable(onClick = onNavigateProfile),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "U",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(11.dp)
-                        .background(Color(0xFF10B981), CircleShape)
-                )
-            }
         }
 
         Row(
@@ -224,7 +205,7 @@ fun SearchScreen(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    "${providers.size} encontrados",
+                    "${providers.size + posts.size} encontrados",
                     modifier = Modifier.padding(
                         horizontal = 10.dp,
                         vertical = 5.dp
@@ -261,8 +242,28 @@ fun SearchScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(providers, key = { it.id }) { provider ->
-                    ProviderResultCard(provider, onProviderClick)
+                if (providers.isNotEmpty()) {
+                    item(key = "provider_section") { SearchSectionTitle("Prestadores") }
+                    items(providers, key = { "provider_${it.id}" }) { provider ->
+                        ProviderResultCard(provider, onProviderClick)
+                    }
+                }
+                if (posts.isNotEmpty()) {
+                    item(key = "post_section") { SearchSectionTitle("Publicaciones") }
+                    items(posts, key = { "post_${it.id}" }) { post ->
+                        PublicationResultCard(post, onPostClick)
+                    }
+                }
+                if (providers.isEmpty() && posts.isEmpty()) {
+                    item(key = "empty_search") {
+                        Text(
+                            if (query.isBlank()) "No hay resultados disponibles."
+                            else "No encontramos prestadores ni publicaciones con esa búsqueda.",
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                            color = SearchMuted,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
             }
         }
@@ -281,7 +282,7 @@ fun SearchScreen(
 @Composable
 private fun ProviderResultCard(
     provider: SearchProviderItem,
-    onClick: () -> Unit
+    onClick: (String) -> Unit
 ) {
     Surface(
         color = Color.White,
@@ -289,7 +290,7 @@ private fun ProviderResultCard(
         shadowElevation = 2.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable { onClick(provider.id) }
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -423,7 +424,7 @@ private fun ProviderResultCard(
                 Spacer(Modifier.weight(1f))
 
                 Button(
-                    onClick = onClick,
+                    onClick = { onClick(provider.id) },
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(
                         horizontal = 15.dp,
@@ -439,6 +440,82 @@ private fun ProviderResultCard(
                         fontSize = 12.sp
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchSectionTitle(title: String) {
+    Text(
+        title,
+        modifier = Modifier.padding(top = 4.dp, bottom = 1.dp),
+        color = Color(0xFF172B4D),
+        fontSize = 17.sp,
+        fontWeight = FontWeight.Bold
+    )
+}
+
+@Composable
+private fun PublicationResultCard(
+    post: SearchPostItem,
+    onPostClick: (String) -> Unit
+) {
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onPostClick(post.id) }
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Surface(color = Color(0xFFE8F0FF), shape = RoundedCornerShape(12.dp)) {
+                Text(
+                    post.category,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    color = SearchBlue,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Spacer(Modifier.height(9.dp))
+            Text(
+                post.title,
+                color = Color(0xFF111827),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            if (post.description.isNotBlank()) {
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    post.description,
+                    color = SearchMuted,
+                    fontSize = 13.sp,
+                    maxLines = 3
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 11.dp), color = Color(0xFFF0F2F5))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        post.providerName,
+                        color = Color(0xFF111827),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "${post.providerProfession} · ${post.city}",
+                        color = SearchMuted,
+                        fontSize = 11.sp
+                    )
+                }
+                Text(
+                    post.priceLabel,
+                    color = Color(0xFF16805D),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

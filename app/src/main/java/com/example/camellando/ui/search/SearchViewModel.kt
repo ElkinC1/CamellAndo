@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.Normalizer
 import java.util.Locale
 import javax.inject.Inject
 
@@ -32,6 +33,19 @@ data class SearchProviderItem(
     val isActive: Boolean
 )
 
+data class SearchPostItem(
+    val id: String,
+    val title: String,
+    val description: String,
+    val category: String,
+    val providerId: String,
+    val providerName: String,
+    val providerProfession: String,
+    val city: String,
+    val priceLabel: String,
+    val priceTier: String
+)
+
 data class SearchUiState(
     val isLoading: Boolean = true,
     val query: String = "",
@@ -39,6 +53,8 @@ data class SearchUiState(
     val priceRange: String = "$ - $$$",
     val allProviders: List<SearchProviderItem> = emptyList(),
     val filteredProviders: List<SearchProviderItem> = emptyList(),
+    val allPosts: List<SearchPostItem> = emptyList(),
+    val filteredPosts: List<SearchPostItem> = emptyList(),
     val errorMessage: String? = null
 )
 
@@ -62,7 +78,7 @@ class SearchViewModel @Inject constructor(
             val result = withContext(Dispatchers.IO) {
                 val providersRes = profileRepository.getProviders()
                 if (providersRes.isFailure) {
-                    return@withContext Result.failure<List<SearchProviderItem>>(
+                    return@withContext Result.failure<Pair<List<SearchProviderItem>, List<SearchPostItem>>>(
                         providersRes.exceptionOrNull() ?: Exception("Error al cargar proveedores")
                     )
                 }
@@ -70,6 +86,32 @@ class SearchViewModel @Inject constructor(
                 val providers = providersRes.getOrDefault(emptyList())
                 val feedPosts = servicePostRepository.getFeed().getOrDefault(emptyList())
                 val postsByProvider = feedPosts.groupBy { it.providerId }
+                val profilesById = providers.associateBy { it.id }
+                val postItems = feedPosts.map { post ->
+                    val profile = profilesById[post.providerId]
+                    val priceCents = post.priceCents?.takeIf { it > 0 }
+                    val priceTier = when {
+                        priceCents == null -> "$"
+                        priceCents <= 3_500L -> "$ - $$"
+                        else -> "$$ - $$$"
+                    }
+                    SearchPostItem(
+                        id = post.id,
+                        title = post.title?.ifBlank { null } ?: post.category,
+                        description = post.description.orEmpty()
+                            .replace(Regex("\\n?Cobro:\\s*[^\\n]+", RegexOption.IGNORE_CASE), "")
+                            .trim(),
+                        category = post.category,
+                        providerId = post.providerId,
+                        providerName = profile?.displayName?.ifBlank { null } ?: "Proveedor",
+                        providerProfession = profile?.occupation?.ifBlank { null }
+                            ?: profile?.bio?.ifBlank { null }
+                            ?: post.category,
+                        city = profile?.location?.ifBlank { null } ?: "Ecuador",
+                        priceLabel = priceCents?.let { "\$${it / 100}" } ?: "A cotizar",
+                        priceTier = priceTier
+                    )
+                }
 
                 val items = coroutineScope {
                     providers.map { profile ->
@@ -118,17 +160,24 @@ class SearchViewModel @Inject constructor(
                         }
                     }.awaitAll()
                 }
-                Result.success(items)
+                Result.success(items to postItems)
             }
 
             if (result.isSuccess) {
-                val items = result.getOrThrow()
+                val (items, postItems) = result.getOrThrow()
                 _uiState.update { state ->
-                    val filtered = applyFilters(items, state.query, state.selectedFilter, state.priceRange)
+                    val filteredProviders = filterProviders(
+                        items, state.query, state.selectedFilter, state.priceRange
+                    )
+                    val filteredPosts = filterPosts(
+                        postItems, state.query, state.selectedFilter, state.priceRange
+                    )
                     state.copy(
                         isLoading = false,
                         allProviders = items,
-                        filteredProviders = filtered,
+                        filteredProviders = filteredProviders,
+                        allPosts = postItems,
+                        filteredPosts = filteredPosts,
                         errorMessage = null
                     )
                 }
@@ -148,7 +197,10 @@ class SearchViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(
                 query = query,
-                filteredProviders = applyFilters(state.allProviders, query, state.selectedFilter, state.priceRange)
+                filteredProviders = filterProviders(
+                    state.allProviders, query, state.selectedFilter, state.priceRange
+                ),
+                filteredPosts = filterPosts(state.allPosts, query, state.selectedFilter, state.priceRange)
             )
         }
     }
@@ -157,7 +209,10 @@ class SearchViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(
                 selectedFilter = filter,
-                filteredProviders = applyFilters(state.allProviders, state.query, filter, state.priceRange)
+                filteredProviders = filterProviders(
+                    state.allProviders, state.query, filter, state.priceRange
+                ),
+                filteredPosts = filterPosts(state.allPosts, state.query, filter, state.priceRange)
             )
         }
     }
@@ -166,31 +221,73 @@ class SearchViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(
                 priceRange = priceRange,
-                filteredProviders = applyFilters(state.allProviders, state.query, state.selectedFilter, priceRange)
+                filteredProviders = filterProviders(
+                    state.allProviders, state.query, state.selectedFilter, priceRange
+                ),
+                filteredPosts = filterPosts(state.allPosts, state.query, state.selectedFilter, priceRange)
             )
         }
     }
 
-    private fun applyFilters(
+    private fun filterProviders(
         providers: List<SearchProviderItem>,
         query: String,
         selectedFilter: String,
         priceRange: String
     ): List<SearchProviderItem> {
-        val q = query.trim().lowercase(Locale.getDefault())
+        val queryTerms = normalizeSearchText(query).split(Regex("\\s+")).filter(String::isNotBlank)
         return providers.filter { item ->
-            val matchesQuery = q.isBlank() ||
-                item.name.lowercase(Locale.getDefault()).contains(q) ||
-                item.profession.lowercase(Locale.getDefault()).contains(q) ||
-                item.city.lowercase(Locale.getDefault()).contains(q) ||
-                item.categories.any { it.lowercase(Locale.getDefault()).contains(q) }
+            val searchableText = normalizeSearchText(
+                listOf(item.name, item.profession, item.city)
+                    .plus(item.categories)
+                    .joinToString(" ")
+            )
+            val matchesQuery = queryTerms.all { term -> searchableText.contains(term) }
 
+            val normalizedFilter = normalizeSearchText(selectedFilter)
             val matchesCategory = selectedFilter == "Todos" ||
-                item.profession.contains(selectedFilter, ignoreCase = true) ||
-                item.categories.any { it.contains(selectedFilter, ignoreCase = true) }
+                normalizeSearchText(item.profession).contains(normalizedFilter) ||
+                item.categories.any { normalizeSearchText(it).contains(normalizedFilter) }
 
             val matchesPrice = priceRange == "$ - $$$" || item.priceTier == priceRange
             matchesQuery && matchesCategory && matchesPrice
         }
     }
+
+    private fun filterPosts(
+        posts: List<SearchPostItem>,
+        query: String,
+        selectedFilter: String,
+        priceRange: String
+    ): List<SearchPostItem> {
+        val queryTerms = searchTerms(query)
+        val normalizedFilter = normalizeSearchText(selectedFilter)
+        return posts.filter { post ->
+            val searchableText = normalizeSearchText(
+                listOf(
+                    post.title,
+                    post.description,
+                    post.category,
+                    post.providerName,
+                    post.providerProfession,
+                    post.city
+                ).joinToString(" ")
+            )
+            val matchesQuery = queryTerms.all { term -> searchableText.contains(term) }
+            val matchesCategory = selectedFilter == "Todos" ||
+                normalizeSearchText(post.category).contains(normalizedFilter) ||
+                normalizeSearchText(post.providerProfession).contains(normalizedFilter)
+            val matchesPrice = priceRange == "$ - $$$" || post.priceTier == priceRange
+            matchesQuery && matchesCategory && matchesPrice
+        }
+    }
+
+    private fun searchTerms(query: String): List<String> =
+        normalizeSearchText(query).split(Regex("\\s+")).filter(String::isNotBlank)
+
+    private fun normalizeSearchText(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase(Locale.ROOT)
+            .trim()
 }

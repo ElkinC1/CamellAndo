@@ -18,6 +18,10 @@ sealed class Screen(val route: String) {
     object MyProfile : Screen("my_profile")
     object CreatePost : Screen("create_post")
     object Search : Screen("search")
+    object ServicePostDetail : Screen("service_post_detail/{postId}") {
+        fun createRoute(postId: String): String =
+            "service_post_detail/${android.net.Uri.encode(postId)}"
+    }
     object ProviderDetail : Screen("provider_detail?userId={userId}") {
         fun createRoute(userId: String? = null): String =
             if (!userId.isNullOrBlank()) {

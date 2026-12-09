@@ -378,8 +378,23 @@ fun AppNavigation() {
                 onNavigateMenu = {
                     navController.navigate(Screen.MyProfile.route) { launchSingleTop = true }
                 },
-                onProviderClick = {
-                    navController.navigate(Screen.ProviderDetail.route)
+                onProviderClick = { providerId ->
+                    navController.navigate(Screen.ProviderProfile.createRoute(providerId))
+                },
+                onPostClick = { postId ->
+                    navController.navigate(Screen.ServicePostDetail.createRoute(postId))
+                }
+            )
+        }
+
+        composable(
+            route = Screen.ServicePostDetail.route,
+            arguments = listOf(navArgument("postId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            ServicePostDetailScreen(
+                onBack = { navController.popBackStack() },
+                onProviderClick = { providerId ->
+                    navController.navigate(Screen.ProviderProfile.createRoute(providerId))
                 }
             )
         }
