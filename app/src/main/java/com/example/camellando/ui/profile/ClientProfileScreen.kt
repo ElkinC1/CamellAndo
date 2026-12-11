@@ -191,6 +191,7 @@ fun ClientProfileScreen(
                 )
             }
 
+            /* Temporalmente oculto mientras se revisa la presentación de la calificación.
             Spacer(Modifier.height(16.dp))
 
             Surface(
@@ -238,6 +239,7 @@ fun ClientProfileScreen(
             RecentReviews(reviews = state.reviews)
 
             Spacer(Modifier.height(12.dp))
+            */
 
             ContractHistorySection(
                 contracts = state.contracts,

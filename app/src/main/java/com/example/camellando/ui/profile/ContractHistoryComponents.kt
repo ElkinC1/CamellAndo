@@ -432,27 +432,44 @@ private fun ContractHistoryCard(
                     )
                 }
 
-                when (contract.resolutionRequestStatus) {
-                    "PENDING" -> Text(
-                        text = if (contract.isCurrentUserClient) {
-                            "Tu solicitud de ${if (contract.resolutionRequestType == "COMPLETION") "finalización" else "cancelación"} está pendiente de respuesta del prestador."
-                        } else {
-                            "El cliente solicita ${if (contract.resolutionRequestType == "COMPLETION") "finalizar" else "cancelar"} el contrato. Revisa el detalle para responder."
-                        },
-                        color = Color(0xFF805500),
-                        fontSize = 12.sp
-                    )
-                    "DECLINED" -> contract.resolutionResponseReason?.takeIf { it.isNotBlank() }?.let { reason ->
-                        Text(
-                            text = if (contract.isCurrentUserClient) {
-                                "El prestador declinó la solicitud: $reason"
-                            } else {
-                                "Declinaste la solicitud: $reason"
-                            },
-                            color = Color(0xFFB91C1C),
-                            fontSize = 12.sp
-                        )
+            }
+
+            val resolutionMessage = when (contract.resolutionRequestStatus) {
+                "PENDING" -> if (contract.isCurrentUserClient) {
+                    "Tu solicitud de ${if (contract.resolutionRequestType == "COMPLETION") "finalización" else "cancelación"} está pendiente de respuesta del prestador."
+                } else {
+                    "El cliente solicita ${if (contract.resolutionRequestType == "COMPLETION") "finalizar" else "cancelar"} el contrato. Revisa el detalle para responder."
+                }
+                "DECLINED" -> contract.resolutionResponseReason?.takeIf { it.isNotBlank() }?.let { reason ->
+                    if (contract.isCurrentUserClient) {
+                        "El prestador declinó la solicitud: $reason"
+                    } else {
+                        "Declinaste la solicitud: $reason"
                     }
+                }
+                else -> null
+            }
+            resolutionMessage?.let { message ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (contract.resolutionRequestStatus == "PENDING") {
+                        Color(0xFFFFF8E1)
+                    } else {
+                        Color(0xFFFEF2F2)
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = message,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        color = if (contract.resolutionRequestStatus == "PENDING") {
+                            Color(0xFF805500)
+                        } else {
+                            Color(0xFFB91C1C)
+                        },
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
                 }
             }
 
