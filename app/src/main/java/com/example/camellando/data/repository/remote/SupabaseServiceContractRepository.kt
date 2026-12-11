@@ -47,6 +47,16 @@ class SupabaseServiceContractRepository @Inject constructor(
         servicePostId: String?,
         acceptedOfferId: String?
     ): Result<ServiceContract> = repositorySafeCall {
+        val clientContracts = getContractsForUser(clientId).getOrElse { throw it }
+        require(clientContracts.count { it.status == ServiceContractStatus.IN_PROGRESS } < MAX_ACTIVE_CONTRACTS) {
+            "Ya tienes 3 contratos activos. Finaliza o cancela uno antes de aceptar otro."
+        }
+
+        val providerContracts = getContractsForUser(providerId).getOrElse { throw it }
+        require(providerContracts.count { it.status == ServiceContractStatus.IN_PROGRESS } < MAX_ACTIVE_CONTRACTS) {
+            "Este prestador ya tiene 3 contratos activos y no puede aceptar otro por ahora."
+        }
+
         val dto = CreateServiceContractDto(
             servicePostId = servicePostId,
             acceptedOfferId = acceptedOfferId,
@@ -75,6 +85,9 @@ class SupabaseServiceContractRepository @Inject constructor(
         require(requestType == "COMPLETION" || requestType == "CANCELLATION") {
             "El tipo de solicitud no es válido."
         }
+        require(requestType != "COMPLETION" || (rating != null && rating in 1..5)) {
+            "Debes calificar el servicio antes de solicitar su finalización."
+        }
         supabase.postgrest.rpc(
             "request_contract_resolution",
             buildJsonObject {
@@ -83,7 +96,7 @@ class SupabaseServiceContractRepository @Inject constructor(
                 put("p_rating", rating?.let { JsonPrimitive(it) } ?: JsonNull)
                 put("p_review", review?.let { JsonPrimitive(it) } ?: JsonNull)
             }
-        ).decodeSingle<ServiceContractDto>().toDomain()
+        ).decodeAs<ServiceContractDto>().toDomain()
     }
 
     override suspend fun respondToContractResolution(
@@ -105,6 +118,8 @@ class SupabaseServiceContractRepository @Inject constructor(
                 put("p_accepted", accepted)
                 put("p_response_reason", responseReason?.trim()?.let { JsonPrimitive(it) } ?: JsonNull)
             }
-        ).decodeSingle<ServiceContractDto>().toDomain()
+        ).decodeAs<ServiceContractDto>().toDomain()
     }
 }
+
+private const val MAX_ACTIVE_CONTRACTS = 3

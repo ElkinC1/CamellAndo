@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.example.camellando.ui.components.FullscreenMediaViewerDialog
 
@@ -45,7 +49,15 @@ fun ClientProfileScreen(
     onPrivacySecurity: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var avatarInViewer by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val profile = state.profile
     val initials = profile?.displayName.orEmpty().split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("")
     Column(
@@ -193,15 +205,18 @@ fun ClientProfileScreen(
                     ),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val rating = state.averageRating
                     Text(
-                        "★★★★◐☆",
+                        if (rating == null) "☆☆☆☆☆" else buildString {
+                            for (star in 1..5) append(if (star <= rating.toInt()) "★" else "☆")
+                        },
                         color = Color(0xFFF4B51C),
                         fontSize = 24.sp
                     )
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "3.5",
+                            rating?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—",
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF111827)
@@ -210,13 +225,17 @@ fun ClientProfileScreen(
                         Spacer(Modifier.width(6.dp))
 
                         Text(
-                            "/ 5.0 • 14 evaluaciones",
+                            if (state.reviews.isEmpty()) "Sin calificaciones" else "/ 5.0 • ${state.reviews.size} evaluaciones",
                             fontSize = 12.sp,
                             color = ClientGray
                         )
                     }
                 }
             }
+
+            Spacer(Modifier.height(12.dp))
+
+            RecentReviews(reviews = state.reviews)
 
             Spacer(Modifier.height(12.dp))
 
@@ -236,6 +255,7 @@ fun ClientProfileScreen(
             onDismiss = viewModel::dismissContractDetail,
             onFinalize = viewModel::finalizeContract,
             onCancel = viewModel::cancelContract,
+            onRespondToRequest = { _, _ -> },
             onViewCounterpartProfile = { userId ->
                 viewModel.dismissContractDetail()
                 onViewDetail(userId)

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.camellando.data.model.Offer
 import com.example.camellando.data.model.OfferStatus
 import com.example.camellando.data.model.Profile
+import com.example.camellando.data.model.ServiceContractStatus
 import com.example.camellando.data.model.ServicePost
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ContractReviewRepository
@@ -398,6 +399,30 @@ class NegotiationViewModel @Inject constructor(
 
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
+                val clientContracts = serviceContractRepository.getContractsForUser(offer.clientId)
+                if (clientContracts.isFailure) {
+                    return@withContext Result.failure<String>(
+                        clientContracts.exceptionOrNull() ?: Exception("No se pudieron verificar tus contratos activos.")
+                    )
+                }
+                if (clientContracts.getOrThrow().count { it.status == ServiceContractStatus.IN_PROGRESS } >= 3) {
+                    return@withContext Result.failure<String>(
+                        IllegalStateException("Ya tienes 3 contratos activos. Finaliza o cancela uno antes de aceptar otro.")
+                    )
+                }
+
+                val providerContracts = serviceContractRepository.getContractsForUser(offer.providerId)
+                if (providerContracts.isFailure) {
+                    return@withContext Result.failure<String>(
+                        providerContracts.exceptionOrNull() ?: Exception("No se pudieron verificar los contratos activos del prestador.")
+                    )
+                }
+                if (providerContracts.getOrThrow().count { it.status == ServiceContractStatus.IN_PROGRESS } >= 3) {
+                    return@withContext Result.failure<String>(
+                        IllegalStateException("Este prestador ya tiene 3 contratos activos y no puede aceptar otro por ahora.")
+                    )
+                }
+
                 val updateRes = offerRepository.updateOfferStatus(offer.id, OfferStatus.ACCEPTED)
                 if (updateRes.isFailure) {
                     return@withContext Result.failure<String>(
@@ -411,6 +436,14 @@ class NegotiationViewModel @Inject constructor(
                     servicePostId = offer.postId,
                     acceptedOfferId = offer.id
                 )
+                if (contractRes.isFailure) {
+                    runCatching {
+                        offerRepository.updateOfferStatus(offer.id, OfferStatus.PENDING)
+                    }
+                    return@withContext Result.failure<String>(
+                        contractRes.exceptionOrNull() ?: Exception("No se pudo crear la contratación.")
+                    )
+                }
                 val contractId = contractRes.getOrNull()?.id ?: offer.id
 
                 val myName = profileRepository.getProfile(uid)

@@ -9,8 +9,11 @@ import com.example.camellando.data.local.AccountProfileLocalDataSource
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ContractReviewRepository
+import com.example.camellando.data.repository.NotificationRepository
+import com.example.camellando.data.repository.OfferRepository
 import com.example.camellando.data.repository.PortfolioRepository
 import com.example.camellando.data.repository.ProfileRepository
+import com.example.camellando.data.repository.ServiceContractRepository
 import com.example.camellando.data.repository.ServicePostRepository
 import com.example.camellando.data.repository.StorageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,7 +34,9 @@ data class ProviderReviewItem(
     val id: String,
     val reviewerName: String,
     val rating: Int,
-    val comment: String
+    val comment: String,
+    val contractId: String? = null,
+    val createdAt: String = ""
 )
 
 data class ProviderPostItem(
@@ -62,6 +67,11 @@ data class ProviderCvUiState(
     val avatarUrl: String? = null,
     val showLocationOnProfile: Boolean = true,
     val reviews: List<ProviderReviewItem> = emptyList(),
+    val averageRating: Double? = null,
+    val contracts: List<ContractHistoryItem> = emptyList(),
+    val selectedContract: ContractHistoryItem? = null,
+    val isUpdatingContract: Boolean = false,
+    val contractActionError: String? = null,
     val posts: List<ProviderPostItem> = emptyList(),
     val portfolioItems: List<ProviderPortfolioItem> = emptyList(),
     val portfolioErrorMessage: String? = null,
@@ -79,6 +89,9 @@ class ProviderCvViewModel @Inject constructor(
     private val servicePostRepository: ServicePostRepository,
     private val portfolioRepository: PortfolioRepository,
     private val contractReviewRepository: ContractReviewRepository,
+    private val notificationRepository: NotificationRepository,
+    private val serviceContractRepository: ServiceContractRepository,
+    private val servicePostOfferRepository: OfferRepository,
     private val accountProfileLocalDataSource: AccountProfileLocalDataSource
 ) : ViewModel() {
 
@@ -96,6 +109,7 @@ class ProviderCvViewModel @Inject constructor(
     }
 
     fun refresh() {
+        if (_uiState.value.isLoading) return
         loadProfile()
     }
 
@@ -167,11 +181,12 @@ class ProviderCvViewModel @Inject constructor(
                         return@onSuccess
                     }
                     currentProfile = profile
-                    val (reviews, posts, portfolioResult) = withContext(Dispatchers.IO) {
+                    val profileContent = withContext(Dispatchers.IO) {
                         coroutineScope {
                             val reviewsDeferred = async {
                                 val rawReviews = contractReviewRepository.getReviewsForUser(targetUserId)
                                     .getOrDefault(emptyList())
+                                    .sortedByDescending { it.createdAt }
                                 rawReviews.map { review ->
                                     async {
                                         val reviewerName = profileRepository.getProfile(review.reviewerId)
@@ -180,7 +195,9 @@ class ProviderCvViewModel @Inject constructor(
                                             id = review.id,
                                             reviewerName = reviewerName,
                                             rating = review.rating,
-                                            comment = review.review ?: ""
+                                            comment = review.review ?: "",
+                                            contractId = review.contractId,
+                                            createdAt = review.createdAt
                                         )
                                     }
                                 }.awaitAll()
@@ -215,13 +232,59 @@ class ProviderCvViewModel @Inject constructor(
                                 }.awaitAll()
                             }
                             val portfolioDeferred = async { loadPortfolio(targetUserId) }
+                            val contractsDeferred = async {
+                                if (isOwnProfile) loadContractHistoryItems(
+                                    targetUserId = targetUserId,
+                                    serviceContractRepository = serviceContractRepository,
+                                    profileRepository = profileRepository,
+                                    servicePostRepository = servicePostRepository,
+                                    offerRepository = servicePostOfferRepository,
+                                    contractReviewRepository = contractReviewRepository,
+                                    storageRepository = storageRepository
+                                ) else emptyList()
+                            }
+                            val contractRowsDeferred = async {
+                                if (isOwnProfile) {
+                                    serviceContractRepository.getContractsForUser(targetUserId)
+                                        .getOrDefault(emptyList())
+                                } else emptyList()
+                            }
                             Triple(
                                 reviewsDeferred.await(),
                                 postsDeferred.await(),
                                 portfolioDeferred.await()
+                            ) to (contractsDeferred.await() to contractRowsDeferred.await())
+                        }
+                    }
+                    val tableReviews = profileContent.first.first
+                    val posts = profileContent.first.second
+                    val portfolioResult = profileContent.first.third
+                    val contracts = profileContent.second.first
+                    val rawContracts = profileContent.second.second
+                    val contractReviews = withContext(Dispatchers.IO) {
+                        rawContracts.mapNotNull { contract ->
+                            val rating = contract.resolutionRating
+                            if (rating == null || contract.providerId != targetUserId ||
+                                contract.status != com.example.camellando.data.model.ServiceContractStatus.COMPLETED ||
+                                rating !in 1..5
+                            ) return@mapNotNull null
+
+                            val reviewerName = profileRepository.getProfile(contract.clientId)
+                                .getOrNull()?.displayName?.ifBlank { null } ?: "Cliente"
+                            ProviderReviewItem(
+                                id = "contract-${contract.id}",
+                                reviewerName = reviewerName,
+                                rating = rating,
+                                comment = contract.resolutionReview.orEmpty(),
+                                contractId = contract.id,
+                                createdAt = contract.completedAt ?: contract.resolutionRespondedAt ?: contract.createdAt
                             )
                         }
                     }
+                    val reviews = (tableReviews + contractReviews)
+                        .distinctBy { it.contractId ?: it.id }
+                        .sortedByDescending { it.createdAt }
+                    val selectedContract = _uiState.value.selectedContract
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -231,9 +294,16 @@ class ProviderCvViewModel @Inject constructor(
                             profile = profile,
                             avatarUrl = resolveAvatarUrl(profile.avatarPath),
                             reviews = reviews,
+                            averageRating = reviews.takeIf { it.isNotEmpty() }
+                                ?.map { it.rating }
+                                ?.average(),
                             posts = posts,
                             portfolioItems = portfolioResult.first,
-                            portfolioErrorMessage = portfolioResult.second
+                            portfolioErrorMessage = portfolioResult.second,
+                            contracts = contracts,
+                            selectedContract = selectedContract?.let { selected ->
+                                contracts.find { it.id == selected.id }
+                            }
                         )
                     }
                 }
@@ -250,6 +320,61 @@ class ProviderCvViewModel @Inject constructor(
                         )
                     }
                 }
+        }
+    }
+
+    fun selectContract(contract: ContractHistoryItem) {
+        _uiState.update { it.copy(selectedContract = contract, contractActionError = null) }
+    }
+
+    fun dismissContractDetail() {
+        if (_uiState.value.isUpdatingContract) return
+        _uiState.update { it.copy(selectedContract = null, contractActionError = null) }
+    }
+
+    fun respondToContractRequest(accepted: Boolean, reason: String? = null) {
+        val state = _uiState.value
+        val contract = state.selectedContract ?: return
+        val profile = state.profile ?: return
+        if (!state.isOwnProfile || contract.isCurrentUserClient || state.isUpdatingContract) return
+        if (contract.resolutionRequestStatus != "PENDING" || (!accepted && reason.isNullOrBlank())) return
+
+        _uiState.update { it.copy(isUpdatingContract = true, contractActionError = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                serviceContractRepository.respondToContractResolution(
+                    contractId = contract.id,
+                    providerId = profile.id,
+                    accepted = accepted,
+                    responseReason = reason?.trim()?.takeIf { !accepted }
+                )
+            }
+            result.onSuccess {
+                withContext(Dispatchers.IO) {
+                    notificationRepository.getForUser(profile.id)
+                        .getOrDefault(emptyList())
+                        .filter { notification ->
+                            notification.relatedType.equals("CONTRACT", ignoreCase = true) &&
+                                notification.relatedId == contract.id &&
+                                notification.type in setOf(
+                                    "CONTRACT_COMPLETION_REQUESTED",
+                                    "CONTRACT_CANCELLATION_REQUESTED"
+                                ) && !notification.isRead
+                        }
+                        .forEach { notification ->
+                            notificationRepository.markAsRead(notification.id, profile.id)
+                        }
+                }
+                loadProfile()
+                _uiState.update { it.copy(isUpdatingContract = false, selectedContract = null) }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isUpdatingContract = false,
+                        contractActionError = error.localizedMessage ?: "No se pudo responder la solicitud."
+                    )
+                }
+            }
         }
     }
 

@@ -188,8 +188,16 @@ suspend fun loadContractHistoryItems(
                 statusLabel = contractStatusLabel(contract.status),
                 priceLabel = priceLabel,
                 currency = contract.currency,
-                rating = myReview?.rating,
-                reviewText = myReview?.review,
+                rating = if (contract.status == ServiceContractStatus.COMPLETED) {
+                    contract.resolutionRating ?: myReview?.rating
+                } else {
+                    myReview?.rating
+                },
+                reviewText = if (contract.status == ServiceContractStatus.COMPLETED) {
+                    contract.resolutionReview?.takeIf { it.isNotBlank() } ?: myReview?.review
+                } else {
+                    myReview?.review
+                },
                 dateLabel = contract.createdAt.take(10),
                 completedAtLabel = contract.completedAt?.take(10),
                 cancelledAtLabel = contract.cancelledAt?.take(10),
@@ -203,7 +211,7 @@ suspend fun loadContractHistoryItems(
 }
 
 fun contractStatusLabel(status: ServiceContractStatus): String = when (status) {
-    ServiceContractStatus.COMPLETED -> "Finalizado"
+    ServiceContractStatus.COMPLETED -> "Trabajo finalizado"
     ServiceContractStatus.IN_PROGRESS -> "En progreso"
     ServiceContractStatus.CANCELLED -> "Cancelado"
 }
@@ -426,13 +434,21 @@ private fun ContractHistoryCard(
 
                 when (contract.resolutionRequestStatus) {
                     "PENDING" -> Text(
-                        text = "Tu solicitud de ${if (contract.resolutionRequestType == "COMPLETION") "finalización" else "cancelación"} está pendiente de respuesta del prestador.",
+                        text = if (contract.isCurrentUserClient) {
+                            "Tu solicitud de ${if (contract.resolutionRequestType == "COMPLETION") "finalización" else "cancelación"} está pendiente de respuesta del prestador."
+                        } else {
+                            "El cliente solicita ${if (contract.resolutionRequestType == "COMPLETION") "finalizar" else "cancelar"} el contrato. Revisa el detalle para responder."
+                        },
                         color = Color(0xFF805500),
                         fontSize = 12.sp
                     )
                     "DECLINED" -> contract.resolutionResponseReason?.takeIf { it.isNotBlank() }?.let { reason ->
                         Text(
-                            text = "El prestador declinó la solicitud: $reason",
+                            text = if (contract.isCurrentUserClient) {
+                                "El prestador declinó la solicitud: $reason"
+                            } else {
+                                "Declinaste la solicitud: $reason"
+                            },
                             color = Color(0xFFB91C1C),
                             fontSize = 12.sp
                         )
@@ -473,7 +489,7 @@ private fun ContractHistoryCard(
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "CALIFICACIÓN OTORGADA:",
+                                "PUNTUACIÓN DEL TRABAJO:",
                                 fontSize = 12.sp,
                                 color = ContractGray,
                                 letterSpacing = .5.sp,
@@ -482,7 +498,7 @@ private fun ContractHistoryCard(
 
                             if (contract.rating != null) {
                                 Text(
-                                    "★ ${contract.rating}.0",
+                                    "★ ${contract.rating}/5",
                                     fontSize = 11.sp,
                                     color = Color(0xFFF4B51C),
                                     fontWeight = FontWeight.Bold
@@ -545,12 +561,13 @@ fun ContractDetailDialog(
     onDismiss: () -> Unit,
     onFinalize: (rating: Int?, review: String?) -> Unit,
     onCancel: () -> Unit,
+    onRespondToRequest: (accepted: Boolean, reason: String?) -> Unit = { _, _ -> },
     onViewCounterpartProfile: (String) -> Unit
 ) {
     var step by remember(contract.id, contract.status) { mutableStateOf(ContractConfirmStep.DETAILS) }
-    var selectedRating by remember(contract.id) { mutableIntStateOf(5) }
-    var includeReview by remember(contract.id) { mutableStateOf(false) }
+    var selectedRating by remember(contract.id) { mutableIntStateOf(0) }
     var reviewComment by remember(contract.id) { mutableStateOf("") }
+    var declineReason by remember(contract.id) { mutableStateOf("") }
     val (statusBg, statusFg) = contractStatusColors(contract.status)
     val initials = contract.counterpartName
         .split(" ")
@@ -860,47 +877,37 @@ fun ContractDetailDialog(
                                         color = Color(0xFF166534)
                                     )
 
-                                    if (contract.isCurrentUserClient && contract.rating == null) {
-                                        TextButton(
-                                            onClick = { includeReview = !includeReview },
-                                            contentPadding = PaddingValues(0.dp)
+                                    if (contract.isCurrentUserClient) {
+                                        Text(
+                                            text = "Tu valoración del servicio es obligatoria.",
+                                            fontSize = 12.sp,
+                                            color = ContractGray
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Text(
-                                                text = if (includeReview) "Ocultar calificación opcional" else "+ Agregar calificación opcional",
-                                                color = ContractBlue,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-
-                                        if (includeReview) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                for (star in 1..5) {
-                                                    IconButton(
-                                                        onClick = { selectedRating = star },
-                                                        modifier = Modifier.size(32.dp)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = if (star <= selectedRating) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                                            contentDescription = "$star estrellas",
-                                                            tint = Color(0xFFF59E0B)
-                                                        )
-                                                    }
+                                            for (star in 1..5) {
+                                                IconButton(
+                                                    onClick = { selectedRating = star },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (star <= selectedRating) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                                        contentDescription = "$star estrellas",
+                                                        tint = Color(0xFFF59E0B)
+                                                    )
                                                 }
                                             }
-
-                                            OutlinedTextField(
-                                                value = reviewComment,
-                                                onValueChange = { reviewComment = it },
-                                                label = { Text("Comentario sobre el trabajo (opcional)") },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                shape = RoundedCornerShape(10.dp),
-                                                maxLines = 3
-                                            )
                                         }
+                                        OutlinedTextField(
+                                            value = reviewComment,
+                                            onValueChange = { reviewComment = it },
+                                            label = { Text("Reseña (opcional)") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(10.dp),
+                                            maxLines = 3
+                                        )
                                     }
 
                                     Row(
@@ -917,11 +924,15 @@ fun ContractDetailDialog(
                                         }
                                         Button(
                                             onClick = {
-                                                val ratingArg = if (contract.isCurrentUserClient && includeReview) selectedRating else null
-                                                val reviewArg = if (contract.isCurrentUserClient && includeReview) reviewComment.trim().ifBlank { null } else null
+                                                val ratingArg = selectedRating.takeIf {
+                                                    contract.isCurrentUserClient && it in 1..5
+                                                }
+                                                val reviewArg = if (contract.isCurrentUserClient) {
+                                                    reviewComment.trim().ifBlank { null }
+                                                } else null
                                                 onFinalize(ratingArg, reviewArg)
                                             },
-                                            enabled = !isUpdating,
+                                            enabled = !isUpdating && (!contract.isCurrentUserClient || selectedRating in 1..5),
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(10.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
@@ -993,6 +1004,48 @@ fun ContractDetailDialog(
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if (isOwnProfile && !contract.isCurrentUserClient &&
+                    contract.status == ServiceContractStatus.IN_PROGRESS &&
+                    contract.resolutionRequestStatus == "PENDING"
+                ) {
+                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    Surface(
+                        color = Color(0xFFFFFBEB),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "El cliente solicita ${if (contract.resolutionRequestType == "COMPLETION") "finalizar" else "cancelar"} el contrato.",
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF92400E),
+                                fontSize = 14.sp
+                            )
+                            OutlinedTextField(
+                                value = declineReason,
+                                onValueChange = { declineReason = it },
+                                label = { Text("Motivo si declinas") },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isUpdating,
+                                maxLines = 3
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { onRespondToRequest(false, declineReason.trim()) },
+                                    enabled = !isUpdating && declineReason.isNotBlank(),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Declinar") }
+                                Button(
+                                    onClick = { onRespondToRequest(true, null) },
+                                    enabled = !isUpdating,
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                                ) { Text("Aceptar", color = Color.White) }
                             }
                         }
                     }

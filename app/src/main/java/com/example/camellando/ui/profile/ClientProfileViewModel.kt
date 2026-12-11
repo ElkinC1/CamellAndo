@@ -16,6 +16,8 @@ import com.example.camellando.data.repository.StorageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -31,6 +33,8 @@ data class ClientProfileUiState(
     val accountEmail: String? = null,
     val showLocationOnProfile: Boolean = true,
     val contracts: List<ContractHistoryItem> = emptyList(),
+    val reviews: List<ProviderReviewItem> = emptyList(),
+    val averageRating: Double? = null,
     val selectedContract: ContractHistoryItem? = null,
     val isUpdatingContract: Boolean = false,
     val contractActionError: String? = null,
@@ -63,6 +67,7 @@ class ClientProfileViewModel @Inject constructor(
     }
 
     fun refresh() {
+        if (_uiState.value.isLoading) return
         loadProfile()
     }
 
@@ -119,16 +124,35 @@ class ClientProfileViewModel @Inject constructor(
             val profileRes = withContext(Dispatchers.IO) { profileRepository.getProfile(targetUserId) }
             profileRes
                 .onSuccess { profile ->
-                    val contracts = withContext(Dispatchers.IO) {
-                        loadContractHistoryItems(
-                            targetUserId = targetUserId,
-                            serviceContractRepository = serviceContractRepository,
-                            profileRepository = profileRepository,
-                            servicePostRepository = servicePostRepository,
-                            offerRepository = offerRepository,
-                            contractReviewRepository = contractReviewRepository,
-                            storageRepository = storageRepository
-                        )
+                    val (contracts, reviews) = withContext(Dispatchers.IO) {
+                        coroutineScope {
+                            val contractsDeferred = async {
+                                loadContractHistoryItems(
+                                    targetUserId = targetUserId,
+                                    serviceContractRepository = serviceContractRepository,
+                                    profileRepository = profileRepository,
+                                    servicePostRepository = servicePostRepository,
+                                    offerRepository = offerRepository,
+                                    contractReviewRepository = contractReviewRepository,
+                                    storageRepository = storageRepository
+                                )
+                            }
+                            val reviewsDeferred = async {
+                                contractReviewRepository.getReviewsForUser(targetUserId)
+                                    .getOrDefault(emptyList())
+                                    .sortedByDescending { it.createdAt }
+                                    .map { review ->
+                                        val reviewer = profileRepository.getProfile(review.reviewerId).getOrNull()
+                                        ProviderReviewItem(
+                                            id = review.id,
+                                            reviewerName = reviewer?.displayName?.ifBlank { null } ?: "Usuario",
+                                            rating = review.rating,
+                                            comment = review.review.orEmpty()
+                                        )
+                                    }
+                            }
+                            contractsDeferred.await() to reviewsDeferred.await()
+                        }
                     }
                     _uiState.update { state ->
                         val updatedSelected = state.selectedContract?.let { sel ->
@@ -141,6 +165,10 @@ class ClientProfileViewModel @Inject constructor(
                             avatarUrl = resolveAvatarUrl(profile.avatarPath),
                             accountEmail = accountEmail,
                             contracts = contracts,
+                            reviews = reviews,
+                            averageRating = reviews.takeIf { it.isNotEmpty() }
+                                ?.map { it.rating }
+                                ?.average(),
                             selectedContract = updatedSelected,
                             errorMessage = null
                         )
@@ -169,6 +197,10 @@ class ClientProfileViewModel @Inject constructor(
     }
 
     fun finalizeContract(rating: Int?, reviewText: String?) {
+        if (rating == null || rating !in 1..5) {
+            _uiState.update { it.copy(contractActionError = "Selecciona una valoración de 1 a 5 estrellas para continuar.") }
+            return
+        }
         updateSelectedContractStatus(ServiceContractStatus.COMPLETED, rating, reviewText)
     }
 

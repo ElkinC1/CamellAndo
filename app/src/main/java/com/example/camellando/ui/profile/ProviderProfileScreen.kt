@@ -28,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.example.camellando.ui.components.FullscreenMediaViewerDialog
 import com.example.camellando.ui.components.MediaThumbnail
@@ -68,6 +72,14 @@ fun ProviderProfileScreen(
 ) {
     val context = LocalContext.current
     val cvState by cvViewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, cvViewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) cvViewModel.refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val selectCv = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) cvViewModel.uploadCv(uri, context.contentResolver)
     }
@@ -141,6 +153,8 @@ fun ProviderProfileScreen(
             ProviderHeader(
                 profile = it,
                 avatarUrl = cvState.avatarUrl,
+                averageRating = cvState.averageRating,
+                reviewCount = cvState.reviews.size,
                 showLocationOnProfile = cvState.showLocationOnProfile,
                 isOwnProfile = cvState.isOwnProfile,
                 onBack = onBack,
@@ -179,11 +193,32 @@ fun ProviderProfileScreen(
             onViewPortfolio = onNavigateToPortfolio
         )
         Spacer(Modifier.height(12.dp))
+        if (cvState.isOwnProfile) {
+            ContractHistorySection(
+                contracts = cvState.contracts,
+                onContractClick = cvViewModel::selectContract
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         RecentReviews(reviews = cvState.reviews)
         Spacer(Modifier.height(12.dp))
         ProviderPosts(
             providerName = cvState.profile?.displayName?.ifBlank { null } ?: "Proveedor",
             posts = cvState.posts
+        )
+    }
+
+    cvState.selectedContract?.let { contract ->
+        ContractDetailDialog(
+            contract = contract,
+            isOwnProfile = cvState.isOwnProfile,
+            isUpdating = cvState.isUpdatingContract,
+            errorMessage = cvState.contractActionError,
+            onDismiss = cvViewModel::dismissContractDetail,
+            onFinalize = { _, _ -> },
+            onCancel = {},
+            onRespondToRequest = cvViewModel::respondToContractRequest,
+            onViewCounterpartProfile = { /* No hay navegación de perfil disponible desde esta pantalla */ }
         )
     }
 
@@ -241,6 +276,8 @@ private fun ProviderCvCard(
 private fun ProviderHeader(
     profile: com.example.camellando.data.model.Profile,
     avatarUrl: String?,
+    averageRating: Double?,
+    reviewCount: Int,
     showLocationOnProfile: Boolean,
     isOwnProfile: Boolean,
     onBack: (() -> Unit)?,
@@ -448,14 +485,14 @@ private fun ProviderHeader(
                 )
 
                 Text(
-                    text = "—",
+                    text = averageRating?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = ProfileText
                 )
 
                 Text(
-                    text = "(calificaciones pendientes)",
+                    text = if (reviewCount > 0) "($reviewCount reseñas)" else "(sin calificaciones)",
                     fontSize = 15.sp,
                     color = ProfileGray
                 )
@@ -614,7 +651,7 @@ private fun PortfolioImage(
 
 
 @Composable
-private fun RecentReviews(
+fun RecentReviews(
     reviews: List<ProviderReviewItem> = emptyList(),
     onViewAll: () -> Unit = {}
 ) {
@@ -648,7 +685,7 @@ private fun RecentReviews(
 
             if (reviews.isEmpty()) {
                 Text(
-                    text = "Aún no tienes reseñas registradas.",
+                    text = "Aún no hay reseñas registradas.",
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     fontSize = 14.sp,
                     color = ProfileGray
