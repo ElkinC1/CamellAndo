@@ -33,6 +33,7 @@ private const val PROFILE_CHANGED_AFTER_EDIT = "profileChangedAfterEdit"
 fun AppNavigation() {
     val navController = rememberNavController()
     val loginViewModel: LoginViewModel = hiltViewModel()
+    val loginUiState by loginViewModel.uiState.collectAsStateWithLifecycle()
     val chatViewModel: ChatViewModel = hiltViewModel()
     val chatUiState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val notificationsViewModel: NotificationsViewModel = hiltViewModel()
@@ -50,6 +51,15 @@ fun AppNavigation() {
                 inclusive = false
             }
             launchSingleTop = true
+        }
+    }
+
+    LaunchedEffect(loginUiState.isPasswordRecovery) {
+        if (loginUiState.isPasswordRecovery) {
+            navController.navigate(Screen.Login.route) {
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
         }
     }
 
@@ -90,7 +100,11 @@ fun AppNavigation() {
         composable(Screen.SessionGate.route) {
             LaunchedEffect(sessionState) {
                 val destination = when (sessionState) {
-                    is AuthSessionState.SignedIn -> Screen.Home.route
+                    is AuthSessionState.SignedIn -> if (loginUiState.isPasswordRecovery) {
+                        Screen.Login.route
+                    } else {
+                        Screen.Home.route
+                    }
                     AuthSessionState.SignedOut -> Screen.Login.route
                     AuthSessionState.Checking,
                     AuthSessionState.SessionUnavailable -> null

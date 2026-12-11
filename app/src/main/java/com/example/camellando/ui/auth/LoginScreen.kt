@@ -60,6 +60,64 @@ fun LoginScreen(
             .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (uiState.isPasswordRecovery) {
+            Spacer(modifier = Modifier.height(72.dp))
+            Text(
+                text = "Restablecer contraseña",
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color(0xFF111827)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Ingresa una nueva contraseña para tu cuenta.",
+                color = Color(0xFF4B5563)
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            OutlinedTextField(
+                value = uiState.newPassword,
+                onValueChange = loginViewModel::onNewPasswordChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Nueva contraseña") },
+                singleLine = true,
+                visualTransformation = if (uiState.isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = loginViewModel::onPasswordVisibilityChange) {
+                        Icon(
+                            imageVector = if (uiState.isPasswordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (uiState.isPasswordVisible) "Ocultar contraseña" else "Mostrar contraseña"
+                        )
+                    }
+                },
+                supportingText = {
+                    Text("Mínimo 8 caracteres, con mayúscula, minúscula, número y carácter especial.")
+                }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = uiState.confirmNewPassword,
+                onValueChange = loginViewModel::onConfirmNewPasswordChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Confirma la nueva contraseña") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation()
+            )
+            uiState.errorMessage?.let { message ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(message, color = Color(0xFFDC2626), modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Button(
+                onClick = loginViewModel::updateRecoveredPassword,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(28.dp),
+                enabled = !uiState.isUpdatingRecoveredPassword
+            ) {
+                Text(if (uiState.isUpdatingRecoveredPassword) "Actualizando..." else "Guardar contraseña")
+            }
+            TextButton(onClick = loginViewModel::cancelPasswordRecovery) {
+                Text("Cancelar y volver al inicio de sesión")
+            }
+        } else {
         Spacer(modifier = Modifier.height(90.dp))
 
         Image(
@@ -185,9 +243,7 @@ fun LoginScreen(
             contentAlignment = Alignment.CenterEnd
         ) {
             TextButton(
-                onClick = {
-                    // espacio para recuperacion de contraseña
-                }
+                onClick = loginViewModel::openForgotPasswordDialog
             ) {
                 Text(
                     text = "¿Olvidaste tu contraseña?",
@@ -238,6 +294,23 @@ fun LoginScreen(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
                 contentDescription = null,
                 tint = Color.White
+            )
+        }
+
+        uiState.resetSuccessMessage?.let { message ->
+            Text(
+                text = message,
+                color = Color(0xFF15803D),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        uiState.passwordRecoveryMessage?.let { message ->
+            Text(
+                text = message,
+                color = Color(0xFF15803D),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
@@ -312,5 +385,45 @@ fun LoginScreen(
                 )
             }
         }
+        }
+    }
+
+    if (uiState.showForgotPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = loginViewModel::dismissForgotPasswordDialog,
+            title = { Text("Recuperar contraseña") },
+            text = {
+                Column {
+                    Text("Te enviaremos un enlace para restablecer la contraseña.")
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = uiState.resetEmail,
+                        onValueChange = loginViewModel::onResetEmailChange,
+                        label = { Text("Correo") },
+                        singleLine = true,
+                        isError = uiState.resetErrorMessage != null,
+                        supportingText = {
+                            uiState.resetErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = loginViewModel::sendPasswordResetEmail,
+                    enabled = !uiState.isSendingResetEmail
+                ) {
+                    Text(if (uiState.isSendingResetEmail) "Enviando..." else "Enviar enlace")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = loginViewModel::dismissForgotPasswordDialog,
+                    enabled = !uiState.isSendingResetEmail
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }

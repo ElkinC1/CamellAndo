@@ -2,6 +2,7 @@ package com.example.camellando.ui.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.camellando.data.auth.AuthDeepLinkCoordinator
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.model.UserRole
 import com.example.camellando.data.repository.ProfileRepository
@@ -12,12 +13,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    private val authDeepLinkCoordinator: AuthDeepLinkCoordinator
 ) : ViewModel() {
 
     private var googleSignInPending = false
@@ -26,6 +30,20 @@ class LoginViewModel @Inject constructor(
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
     init {
+        _uiState.update {
+            it.copy(isPasswordRecovery = authDeepLinkCoordinator.passwordRecoveryPending.value)
+        }
+        viewModelScope.launch {
+            authDeepLinkCoordinator.passwordRecoveryPending.collect { pending ->
+                _uiState.update {
+                    it.copy(
+                        isPasswordRecovery = pending,
+                        passwordRecoveryMessage = null,
+                        errorMessage = null
+                    )
+                }
+            }
+        }
         viewModelScope.launch {
             authRepository.observeSession().collect { sessionState ->
                 if (googleSignInPending && sessionState is com.example.camellando.data.model.AuthSessionState.SignedIn) {
@@ -87,6 +105,127 @@ class LoginViewModel @Inject constructor(
             it.copy(
                 isPasswordVisible = !it.isPasswordVisible
             )
+        }
+    }
+
+    fun openForgotPasswordDialog() {
+        _uiState.update {
+            it.copy(
+                showForgotPasswordDialog = true,
+                resetEmail = it.email,
+                resetSuccessMessage = null,
+                resetErrorMessage = null
+            )
+        }
+    }
+
+    fun dismissForgotPasswordDialog() {
+        _uiState.update { it.copy(showForgotPasswordDialog = false, resetErrorMessage = null) }
+    }
+
+    fun onResetEmailChange(email: String) {
+        _uiState.update { it.copy(resetEmail = email, resetErrorMessage = null) }
+    }
+
+    fun sendPasswordResetEmail() {
+        val email = _uiState.value.resetEmail.trim()
+        if (email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            _uiState.update { it.copy(resetErrorMessage = "Ingresa un correo válido.") }
+            return
+        }
+        _uiState.update { it.copy(isSendingResetEmail = true, resetErrorMessage = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                authRepository.sendPasswordResetEmail(email)
+            }
+            result.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        isSendingResetEmail = false,
+                        showForgotPasswordDialog = false,
+                        email = email,
+                        resetSuccessMessage = "Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña."
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSendingResetEmail = false,
+                        resetErrorMessage = error.localizedMessage
+                            ?: "No se pudo enviar el correo. Inténtalo nuevamente."
+                    )
+                }
+            }
+        }
+    }
+
+    fun onNewPasswordChange(password: String) {
+        _uiState.update { it.copy(newPassword = password, passwordRecoveryMessage = null, errorMessage = null) }
+    }
+
+    fun onConfirmNewPasswordChange(password: String) {
+        _uiState.update { it.copy(confirmNewPassword = password, passwordRecoveryMessage = null, errorMessage = null) }
+    }
+
+    fun cancelPasswordRecovery() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { authRepository.signOut() }
+            authDeepLinkCoordinator.clearPasswordRecoveryPending()
+            _uiState.update {
+                it.copy(
+                    isPasswordRecovery = false,
+                    newPassword = "",
+                    confirmNewPassword = "",
+                    errorMessage = null,
+                    passwordRecoveryMessage = null
+                )
+            }
+        }
+    }
+
+    fun updateRecoveredPassword() {
+        val state = _uiState.value
+        val passwordError = when {
+            state.newPassword != state.newPassword.trim() -> "La contraseña no debe empezar ni terminar con espacios."
+            state.newPassword.length < 8 -> "La contraseña debe tener al menos 8 caracteres."
+            state.newPassword.none(Char::isUpperCase) -> "Incluye al menos una letra mayúscula."
+            state.newPassword.none(Char::isLowerCase) -> "Incluye al menos una letra minúscula."
+            state.newPassword.none(Char::isDigit) -> "Incluye al menos un número."
+            state.newPassword.none { !it.isLetterOrDigit() && !it.isWhitespace() } -> "Incluye al menos un carácter especial."
+            state.newPassword != state.confirmNewPassword -> "Las contraseñas no coinciden."
+            else -> null
+        }
+        if (passwordError != null) {
+            _uiState.update { it.copy(errorMessage = passwordError) }
+            return
+        }
+
+        _uiState.update { it.copy(isUpdatingRecoveredPassword = true, errorMessage = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                authRepository.updatePassword(state.newPassword)
+            }
+            result.onSuccess {
+                withContext(Dispatchers.IO) { authRepository.signOut() }
+                authDeepLinkCoordinator.clearPasswordRecoveryPending()
+                _uiState.update {
+                    it.copy(
+                        isUpdatingRecoveredPassword = false,
+                        isPasswordRecovery = false,
+                        newPassword = "",
+                        confirmNewPassword = "",
+                        passwordRecoveryMessage = "Contraseña actualizada. Ya puedes iniciar sesión."
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isUpdatingRecoveredPassword = false,
+                        errorMessage = error.localizedMessage
+                            ?: "No se pudo actualizar la contraseña. Solicita un nuevo enlace."
+                    )
+                }
+            }
         }
     }
 

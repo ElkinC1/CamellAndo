@@ -116,7 +116,10 @@ class SupabaseAuthRepository @Inject constructor(
     override suspend fun sendPasswordResetEmail(email: String): Result<Unit> =
         repositorySafeCall {
             require(email.isNotBlank()) { "No se encontró un correo electrónico asociado." }
-            supabase.auth.resetPasswordForEmail(email.trim())
+            supabase.auth.resetPasswordForEmail(
+                email = email.trim(),
+                redirectUrl = "com.example.camellando://auth-callback?flow=recovery"
+            )
             Unit
         }
 
