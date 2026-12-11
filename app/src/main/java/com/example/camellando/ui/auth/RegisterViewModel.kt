@@ -170,9 +170,12 @@ class RegisterViewModel @Inject constructor(
                 experienceYears = providerDetails?.experienceYears,
                 minPrice = providerDetails?.minPrice,
                 maxPrice = providerDetails?.maxPrice
-            ).onSuccess {
-                val requiresEmailConfirmation =
-                    authRepository.getCurrentUserId().getOrNull() == null
+            ).onSuccess { createdUserId ->
+                val activeUserId = authRepository.getCurrentUserId().getOrNull()
+                if (activeUserId != null) {
+                    profileRepository.ensureProfileExistsFromAuth(activeUserId)
+                }
+                val requiresEmailConfirmation = activeUserId == null
                 _uiState.update {
                     it.copy(
                         isLoading = false,

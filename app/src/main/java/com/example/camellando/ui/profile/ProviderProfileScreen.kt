@@ -58,7 +58,9 @@ fun ProviderProfileScreen(
     onNavigateToPortfolio: () -> Unit = {},
     onSignOut: () -> Unit = {},
     isSigningOut: Boolean = false,
-    signOutError: String? = null
+    signOutError: String? = null,
+    onEditProfile: () -> Unit = {},
+    onPrivacySecurity: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val cvState by cvViewModel.uiState.collectAsStateWithLifecycle()
@@ -134,11 +136,15 @@ fun ProviderProfileScreen(
         cvState.profile?.let {
             ProviderHeader(
                 profile = it,
+                avatarUrl = cvState.avatarUrl,
+                showLocationOnProfile = cvState.showLocationOnProfile,
                 isOwnProfile = cvState.isOwnProfile,
                 onBack = onBack,
                 onSignOut = onSignOut,
                 isSigningOut = isSigningOut,
-                signOutError = signOutError
+                signOutError = signOutError,
+                onEditProfile = onEditProfile,
+                onPrivacySecurity = onPrivacySecurity
             )
         }
         if (!cvState.isOwnProfile) {
@@ -218,11 +224,15 @@ private fun ProviderCvCard(
 @Composable
 private fun ProviderHeader(
     profile: com.example.camellando.data.model.Profile,
+    avatarUrl: String?,
+    showLocationOnProfile: Boolean,
     isOwnProfile: Boolean,
     onBack: (() -> Unit)?,
     onSignOut: () -> Unit,
     isSigningOut: Boolean,
-    signOutError: String?
+    signOutError: String?,
+    onEditProfile: () -> Unit,
+    onPrivacySecurity: () -> Unit
 ) {
     val priceRange = if (profile.minPrice != null && profile.maxPrice != null) {
         "\$${profile.minPrice} - \$${profile.maxPrice}"
@@ -261,7 +271,9 @@ private fun ProviderHeader(
                 onSignOut = onSignOut,
                 isSigningOut = isSigningOut,
                 errorMessage = signOutError,
-                modifier = Modifier.align(Alignment.TopEnd)
+                modifier = Modifier.align(Alignment.TopEnd),
+                onEditProfile = onEditProfile,
+                onPrivacySecurity = onPrivacySecurity
             )
         }
 
@@ -271,7 +283,7 @@ private fun ProviderHeader(
                 .padding(top = 69.dp)
                 .padding(horizontal = 20.dp)
         ) {
-            // Avatar provisional con las iniciales.
+            // Avatar del prestador (imagen real o iniciales).
             Box(
                 modifier = Modifier
                     .size(112.dp)
@@ -288,16 +300,27 @@ private fun ProviderHeader(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = profile.displayName
-                        .split(" ")
-                        .take(2)
-                        .mapNotNull { it.firstOrNull() }
-                        .joinToString(""),
-                    color = ProfileBlue,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (!avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = avatarUrl,
+                        contentDescription = "Foto de perfil",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        text = profile.displayName
+                            .split(" ")
+                            .take(2)
+                            .mapNotNull { it.firstOrNull() }
+                            .joinToString(""),
+                        color = ProfileBlue,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -340,9 +363,23 @@ private fun ProviderHeader(
                 )
 
                 Text(
-                    text = profile.location ?: "Ubicación no definida",
+                    text = if (isOwnProfile && !showLocationOnProfile) {
+                        "Ubicación oculta"
+                    } else {
+                        profile.location ?: "Ubicación no definida"
+                    },
                     fontSize = 16.sp,
                     color = ProfileText
+                )
+            }
+
+            profile.bio?.takeIf { it.isNotBlank() }?.let { bio ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = bio,
+                    fontSize = 14.sp,
+                    color = ProfileGray,
+                    lineHeight = 20.sp
                 )
             }
 

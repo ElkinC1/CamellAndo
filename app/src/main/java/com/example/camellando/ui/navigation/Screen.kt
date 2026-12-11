@@ -33,6 +33,8 @@ sealed class Screen(val route: String) {
     object OfferReceived : Screen("offer_received")
     object CounterOffer : Screen("counter_offer")
     object ClientProfile : Screen("client_profile")
+    object EditProfile : Screen("edit_profile")
+    object PrivacySecurity : Screen("privacy_security")
     object Chat : Screen("chat")
     object AgreementReached : Screen("agreement_reached")
     object CounterOfferReceived : Screen("counter_offer_received")

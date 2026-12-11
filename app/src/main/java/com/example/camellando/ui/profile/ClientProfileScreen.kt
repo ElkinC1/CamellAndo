@@ -7,18 +7,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 
 private val ClientBlue = Color(0xFF2563EB)
 private val ClientGray = Color(0xFF64748B)
@@ -31,7 +35,9 @@ fun ClientProfileScreen(
     onSignOut: () -> Unit = {},
     isSigningOut: Boolean = false,
     signOutError: String? = null,
-    onViewDetail: (String) -> Unit = {}
+    onViewDetail: (String) -> Unit = {},
+    onEditProfile: () -> Unit = {},
+    onPrivacySecurity: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = state.profile
@@ -50,7 +56,7 @@ fun ClientProfileScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    Icons.Outlined.ArrowBack,
+                    Icons.AutoMirrored.Outlined.ArrowBack,
                     contentDescription = "Volver",
                     tint = Color(0xFF334155)
                 )
@@ -60,7 +66,9 @@ fun ClientProfileScreen(
                 ProfileSettingsMenu(
                     onSignOut = onSignOut,
                     isSigningOut = isSigningOut,
-                    errorMessage = signOutError
+                    errorMessage = signOutError,
+                    onEditProfile = onEditProfile,
+                    onPrivacySecurity = onPrivacySecurity
                 )
             }
         }
@@ -86,23 +94,41 @@ fun ClientProfileScreen(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    initials.ifBlank { "U" },
-                    color = Color.White,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (!state.avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = state.avatarUrl,
+                        contentDescription = "Foto de perfil",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        initials.ifBlank { "U" },
+                        color = Color.White,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
 
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
                         .size(25.dp)
-                        .background(Color(0xFF10B981), CircleShape),
+                        .background(
+                            if (profile?.accountStatus == com.example.camellando.data.model.AccountStatus.DEACTIVATED) {
+                                Color(0xFF9CA3AF)
+                            } else {
+                                Color(0xFF10B981)
+                            },
+                            CircleShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Outlined.Check,
-                        contentDescription = "Cuenta activa",
+                        contentDescription = "Estado de cuenta",
                         tint = Color.White,
                         modifier = Modifier.size(17.dp)
                     )
@@ -118,14 +144,32 @@ fun ClientProfileScreen(
                 color = Color(0xFF111827)
             )
 
+            val visibleLocation = if (state.showLocationOnProfile) profile?.location else null
             Text(
                 listOfNotNull(
-                    if (profile != null) "Cuenta ${profile.accountStatus.name.lowercase()}" else null,
-                    profile?.location
+                    if (profile != null) {
+                        if (profile.accountStatus == com.example.camellando.data.model.AccountStatus.ACTIVE) {
+                            "Cuenta activa"
+                        } else {
+                            "Cuenta inactiva"
+                        }
+                    } else null,
+                    visibleLocation
                 ).joinToString(" • ").ifBlank { state.errorMessage ?: "Información de tu cuenta" },
                 fontSize = 12.sp,
                 color = ClientGray
             )
+
+            profile?.bio?.takeIf { it.isNotBlank() }?.let { bio ->
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = bio,
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 28.dp)
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
 

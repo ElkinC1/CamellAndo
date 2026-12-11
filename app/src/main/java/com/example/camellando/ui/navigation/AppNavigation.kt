@@ -50,12 +50,20 @@ fun AppNavigation() {
 
     LaunchedEffect(profileSettingsState.signedOut) {
         if (profileSettingsState.signedOut) {
+            loginViewModel.clearSensitiveFields()
             navController.navigate(Screen.Login.route) {
-                popUpTo(Screen.Home.route) { inclusive = true }
+                popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
             profileSettingsViewModel.onNavigationHandled()
         }
+    }
+
+    val navigateToEditProfile: () -> Unit = {
+        navController.navigate(Screen.EditProfile.route) { launchSingleTop = true }
+    }
+    val navigateToPrivacySecurity: () -> Unit = {
+        navController.navigate(Screen.PrivacySecurity.route) { launchSingleTop = true }
     }
 
     LaunchedEffect(sessionState) {
@@ -253,7 +261,9 @@ fun AppNavigation() {
                         onBack = { navController.popBackStack() },
                         onViewDetail = { providerId ->
                             navController.navigate(Screen.ProviderDetail.createRoute(providerId))
-                        }
+                        },
+                        onEditProfile = navigateToEditProfile,
+                        onPrivacySecurity = navigateToPrivacySecurity
                     )
                 }
 
@@ -269,7 +279,9 @@ fun AppNavigation() {
                         },
                         onSignOut = profileSettingsViewModel::signOut,
                         isSigningOut = profileSettingsState.isSigningOut,
-                        signOutError = profileSettingsState.errorMessage
+                        signOutError = profileSettingsState.errorMessage,
+                        onEditProfile = navigateToEditProfile,
+                        onPrivacySecurity = navigateToPrivacySecurity
                     )
                 }
             }
@@ -328,11 +340,15 @@ fun AppNavigation() {
                             modifier = Modifier.weight(1f),
                             cvViewModel = providerCvViewModel,
                             onNavigateToPortfolio = {
-                                navController.navigate(Screen.ProviderDetail.route)
+                                navController.navigate(
+                                    Screen.ProviderDetail.createRoute(profileState.profile?.id)
+                                )
                             },
                             onSignOut = profileSettingsViewModel::signOut,
                             isSigningOut = profileSettingsState.isSigningOut,
-                            signOutError = profileSettingsState.errorMessage
+                            signOutError = profileSettingsState.errorMessage,
+                            onEditProfile = navigateToEditProfile,
+                            onPrivacySecurity = navigateToPrivacySecurity
                         )
                         com.example.camellando.ui.components.BottomNavigationBar(navController, unreadMessagesCount = chatUiState.unreadMessagesCount)
                     }
@@ -348,7 +364,9 @@ fun AppNavigation() {
                         signOutError = profileSettingsState.errorMessage,
                         onViewDetail = { providerId ->
                             navController.navigate(Screen.ProviderDetail.createRoute(providerId))
-                        }
+                        },
+                        onEditProfile = navigateToEditProfile,
+                        onPrivacySecurity = navigateToPrivacySecurity
                     )
                     com.example.camellando.ui.components.BottomNavigationBar(navController, unreadMessagesCount = chatUiState.unreadMessagesCount)
                 }
@@ -487,7 +505,23 @@ fun AppNavigation() {
                 },
                 onViewDetail = { providerId ->
                     navController.navigate(Screen.ProviderDetail.createRoute(providerId))
-                }
+                },
+                onEditProfile = navigateToEditProfile,
+                onPrivacySecurity = navigateToPrivacySecurity
+            )
+        }
+
+        composable(Screen.EditProfile.route) {
+            EditProfileScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.PrivacySecurity.route) {
+            PrivacySecurityScreen(
+                onBack = { navController.popBackStack() },
+                onSignOut = profileSettingsViewModel::signOut,
+                isSigningOut = profileSettingsState.isSigningOut
             )
         }
 

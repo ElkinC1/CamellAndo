@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.camellando.data.local.AccountProfileLocalDataSource
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ContractReviewRepository
@@ -13,6 +14,7 @@ import com.example.camellando.data.repository.ServicePostRepository
 import com.example.camellando.data.repository.StorageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -49,6 +51,8 @@ data class ProviderCvUiState(
     val canManageCv: Boolean = false,
     val hasCv: Boolean = false,
     val profile: Profile? = null,
+    val avatarUrl: String? = null,
+    val showLocationOnProfile: Boolean = true,
     val reviews: List<ProviderReviewItem> = emptyList(),
     val posts: List<ProviderPostItem> = emptyList(),
     val errorMessage: String? = null,
@@ -63,7 +67,8 @@ class ProviderCvViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val storageRepository: StorageRepository,
     private val servicePostRepository: ServicePostRepository,
-    private val contractReviewRepository: ContractReviewRepository
+    private val contractReviewRepository: ContractReviewRepository,
+    private val accountProfileLocalDataSource: AccountProfileLocalDataSource
 ) : ViewModel() {
 
     private val requestedUserId: String? =
@@ -71,10 +76,49 @@ class ProviderCvViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ProviderCvUiState())
     val uiState = _uiState.asStateFlow()
     private var currentProfile: Profile? = null
+    private var observedUserId: String? = null
+    private var privacyJob: Job? = null
 
     init {
         loadProfile()
+        observeProfileUpdates()
     }
+
+    fun refresh() {
+        loadProfile()
+    }
+
+    private fun observeProfileUpdates() {
+        viewModelScope.launch {
+            profileRepository.profileUpdates.collect { updated ->
+                val targetId = observedUserId ?: currentProfile?.id
+                if (targetId != null && updated.id == targetId) {
+                    currentProfile = updated
+                    _uiState.update {
+                        it.copy(
+                            profile = updated,
+                            hasCv = !updated.cvPath.isNullOrBlank(),
+                            avatarUrl = resolveAvatarUrl(updated.avatarPath)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun observePrivacyForUser(userId: String) {
+        if (observedUserId == userId && privacyJob?.isActive == true) return
+        observedUserId = userId
+        privacyJob?.cancel()
+        privacyJob = viewModelScope.launch {
+            accountProfileLocalDataSource.observePrivacyPreferences(userId).collect { prefs ->
+                _uiState.update { it.copy(showLocationOnProfile = prefs.showLocationOnProfile) }
+            }
+        }
+    }
+
+    private fun resolveAvatarUrl(avatarPath: String?): String? =
+        avatarPath?.takeIf { it.isNotBlank() }?.let { storageRepository.getPublicImageUrl(it) }
 
     private fun loadProfile() {
         viewModelScope.launch {
@@ -91,6 +135,7 @@ class ProviderCvViewModel @Inject constructor(
                 return@launch
             }
             val isOwnProfile = targetUserId == currentUserId
+            observePrivacyForUser(targetUserId)
 
             profileRepository.getProfile(targetUserId)
                 .onSuccess { profile ->
@@ -168,6 +213,7 @@ class ProviderCvViewModel @Inject constructor(
                             canManageCv = isOwnProfile,
                             hasCv = !profile.cvPath.isNullOrBlank(),
                             profile = profile,
+                            avatarUrl = resolveAvatarUrl(profile.avatarPath),
                             reviews = reviews,
                             posts = posts
                         )

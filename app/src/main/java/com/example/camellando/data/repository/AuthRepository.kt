@@ -23,5 +23,9 @@ interface AuthRepository {
     suspend fun signInWithGoogle(): Result<Unit>
     suspend fun signOut(): Result<Unit>
     suspend fun getCurrentUserId(): Result<String?>
+    suspend fun getCurrentUserEmail(): String?
+    suspend fun isGoogleSession(): Boolean
+    suspend fun updatePassword(newPassword: String): Result<Unit>
+    suspend fun sendPasswordResetEmail(email: String): Result<Unit>
     fun observeSession(): Flow<AuthSessionState>
 }

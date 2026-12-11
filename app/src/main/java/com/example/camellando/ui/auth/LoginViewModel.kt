@@ -38,7 +38,25 @@ class LoginViewModel @Inject constructor(
 
     fun onLoginNavigationHandled() {
         _uiState.update {
-            it.copy(loginSucceeded = false, requiresGoogleProfileCompletion = false, authenticatedRole = null)
+            it.copy(
+                password = "",
+                loginSucceeded = false,
+                requiresGoogleProfileCompletion = false,
+                authenticatedRole = null
+            )
+        }
+    }
+
+    fun clearSensitiveFields() {
+        googleSignInPending = false
+        _uiState.update {
+            it.copy(
+                password = "",
+                errorMessage = null,
+                loginSucceeded = false,
+                requiresGoogleProfileCompletion = false,
+                authenticatedRole = null
+            )
         }
     }
 
@@ -167,7 +185,12 @@ class LoginViewModel @Inject constructor(
     }
 
     private suspend fun completeLogin(userId: String, isGoogleSignIn: Boolean = false) {
-        val profileResult = profileRepository.getProfile(userId)
+        val initialResult = profileRepository.getProfile(userId)
+        val profileResult = if (initialResult.isSuccess) {
+            initialResult
+        } else {
+            profileRepository.ensureProfileExistsFromAuth(userId)
+        }
         val profile = profileResult.getOrNull()
         if (profile != null) {
             val needsGoogleProfileCompletion = isGoogleSignIn && (

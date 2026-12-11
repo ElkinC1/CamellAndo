@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -18,34 +20,43 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 /**
  * Fuente de datos local (DataStore) estrictamente para preferencias/datos locales del dispositivo
- * (publicaciones guardadas localmente, rutas locales de imágenes de borrador/caché y tarifa local).
+ * (publicaciones guardadas localmente por cuenta, rutas locales de imágenes de borrador/caché y tarifa local).
  * Los likes y comentarios compartidos viven exclusivamente en Supabase.
  */
 @Singleton
 class PostLocalDataSource @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val supabase: SupabaseClient
 ) {
     private val dataStore = context.dataStore
 
     companion object {
         private val KEY_SAVED_POST_IDS = stringSetPreferencesKey("saved_post_ids")
+        private fun keySavedPostIdsForUser(userId: String) =
+            stringSetPreferencesKey("saved_post_ids_$userId")
         private fun keyImages(postId: String) = stringPreferencesKey("images_$postId")
         private fun keyTarifa(postId: String) = stringPreferencesKey("tarifa_$postId")
     }
 
+    private fun currentSavedKey(): Preferences.Key<Set<String>> {
+        val userId = supabase.auth.currentUserOrNull()?.id?.takeIf { it.isNotBlank() }
+        return if (userId != null) keySavedPostIdsForUser(userId) else KEY_SAVED_POST_IDS
+    }
+
     val savedPostIds: Flow<Set<String>> = dataStore.data.map { prefs ->
-        prefs[KEY_SAVED_POST_IDS] ?: emptySet()
+        prefs[currentSavedKey()] ?: emptySet()
     }
 
     suspend fun isPostSaved(postId: String): Boolean {
         val prefs = dataStore.data.first()
-        return (prefs[KEY_SAVED_POST_IDS] ?: emptySet()).contains(postId)
+        return (prefs[currentSavedKey()] ?: emptySet()).contains(postId)
     }
 
     suspend fun toggleSave(postId: String): Boolean {
         var nowSaved = false
+        val key = currentSavedKey()
         dataStore.edit { prefs ->
-            val currentSaved = prefs[KEY_SAVED_POST_IDS]?.toMutableSet() ?: mutableSetOf()
+            val currentSaved = prefs[key]?.toMutableSet() ?: mutableSetOf()
             if (currentSaved.contains(postId)) {
                 currentSaved.remove(postId)
                 nowSaved = false
@@ -53,7 +64,7 @@ class PostLocalDataSource @Inject constructor(
                 currentSaved.add(postId)
                 nowSaved = true
             }
-            prefs[KEY_SAVED_POST_IDS] = currentSaved
+            prefs[key] = currentSaved
         }
         return nowSaved
     }

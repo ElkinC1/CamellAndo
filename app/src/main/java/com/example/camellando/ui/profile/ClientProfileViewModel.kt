@@ -3,13 +3,16 @@ package com.example.camellando.ui.profile
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.camellando.data.local.AccountProfileLocalDataSource
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ContractReviewRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.ServiceContractRepository
+import com.example.camellando.data.repository.StorageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -36,6 +39,9 @@ data class ClientProfileUiState(
     val isLoading: Boolean = true,
     val isOwnProfile: Boolean = true,
     val profile: Profile? = null,
+    val avatarUrl: String? = null,
+    val accountEmail: String? = null,
+    val showLocationOnProfile: Boolean = true,
     val contracts: List<ClientContractItem> = emptyList(),
     val errorMessage: String? = null
 )
@@ -46,16 +52,56 @@ class ClientProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
     private val serviceContractRepository: ServiceContractRepository,
-    private val contractReviewRepository: ContractReviewRepository
+    private val contractReviewRepository: ContractReviewRepository,
+    private val storageRepository: StorageRepository,
+    private val accountProfileLocalDataSource: AccountProfileLocalDataSource
 ) : ViewModel() {
     private val requestedUserId: String? =
         savedStateHandle.get<String>("userId")?.takeIf { it.isNotBlank() }
     private val _uiState = MutableStateFlow(ClientProfileUiState())
     val uiState = _uiState.asStateFlow()
 
+    private var observedUserId: String? = null
+    private var privacyJob: Job? = null
+
     init {
         loadProfile()
+        observeProfileUpdates()
     }
+
+    fun refresh() {
+        loadProfile()
+    }
+
+    private fun observeProfileUpdates() {
+        viewModelScope.launch {
+            profileRepository.profileUpdates.collect { updated ->
+                val activeTarget = observedUserId ?: _uiState.value.profile?.id
+                if (activeTarget != null && updated.id == activeTarget) {
+                    _uiState.update {
+                        it.copy(
+                            profile = updated,
+                            avatarUrl = resolveAvatarUrl(updated.avatarPath)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun observePrivacyForUser(userId: String) {
+        if (observedUserId == userId && privacyJob?.isActive == true) return
+        observedUserId = userId
+        privacyJob?.cancel()
+        privacyJob = viewModelScope.launch {
+            accountProfileLocalDataSource.observePrivacyPreferences(userId).collect { prefs ->
+                _uiState.update { it.copy(showLocationOnProfile = prefs.showLocationOnProfile) }
+            }
+        }
+    }
+
+    private fun resolveAvatarUrl(avatarPath: String?): String? =
+        avatarPath?.takeIf { it.isNotBlank() }?.let { storageRepository.getPublicImageUrl(it) }
 
     private fun loadProfile() {
         viewModelScope.launch {
@@ -68,6 +114,14 @@ class ClientProfileViewModel @Inject constructor(
                 return@launch
             }
             val isOwnProfile = targetUserId == currentUserId
+            observePrivacyForUser(targetUserId)
+
+            val accountEmail = if (isOwnProfile) {
+                authRepository.getCurrentUserEmail()
+                    ?: accountProfileLocalDataSource.getAccountEmail(targetUserId)
+            } else {
+                null
+            }
 
             val profileRes = withContext(Dispatchers.IO) { profileRepository.getProfile(targetUserId) }
             profileRes
@@ -116,7 +170,10 @@ class ClientProfileViewModel @Inject constructor(
                             isLoading = false,
                             isOwnProfile = isOwnProfile,
                             profile = profile,
-                            contracts = contracts
+                            avatarUrl = resolveAvatarUrl(profile.avatarPath),
+                            accountEmail = accountEmail,
+                            contracts = contracts,
+                            errorMessage = null
                         )
                     }
                 }
@@ -125,6 +182,7 @@ class ClientProfileViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             isOwnProfile = isOwnProfile,
+                            accountEmail = accountEmail,
                             errorMessage = error.localizedMessage ?: "No se pudo cargar tu perfil."
                         )
                     }

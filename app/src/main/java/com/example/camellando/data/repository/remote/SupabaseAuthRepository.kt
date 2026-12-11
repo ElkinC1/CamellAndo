@@ -81,6 +81,34 @@ class SupabaseAuthRepository @Inject constructor(
             supabase.auth.currentUserOrNull()?.id
         }
 
+    override suspend fun getCurrentUserEmail(): String? =
+        supabase.auth.currentUserOrNull()?.email?.takeIf { it.isNotBlank() }
+
+    override suspend fun isGoogleSession(): Boolean {
+        val user = supabase.auth.currentUserOrNull() ?: return false
+        val hasGoogleIdentity = user.identities?.any {
+            it.provider.equals("google", ignoreCase = true)
+        } == true
+        val appProvider = user.appMetadata?.get("provider")?.toString()
+        return hasGoogleIdentity || (appProvider?.contains("google", ignoreCase = true) == true)
+    }
+
+    override suspend fun updatePassword(newPassword: String): Result<Unit> =
+        repositorySafeCall {
+            require(newPassword.length >= 6) { "La contraseña debe tener al menos 6 caracteres." }
+            supabase.auth.updateUser {
+                password = newPassword
+            }
+            Unit
+        }
+
+    override suspend fun sendPasswordResetEmail(email: String): Result<Unit> =
+        repositorySafeCall {
+            require(email.isNotBlank()) { "No se encontró un correo electrónico asociado." }
+            supabase.auth.resetPasswordForEmail(email.trim())
+            Unit
+        }
+
     override fun observeSession(): Flow<AuthSessionState> =
         supabase.auth.sessionStatus.map { status ->
             when (status) {

@@ -60,6 +60,18 @@ class HomeViewModel @Inject constructor(
     init {
         cargarFeed(forzar = true)
         observarSesion()
+        observarActualizacionesPerfil()
+    }
+
+    private fun observarActualizacionesPerfil() {
+        viewModelScope.launch {
+            profileRepository.profileUpdates.collect { updated ->
+                profileCache[updated.id] = updated
+                if (_uiState.value.publicaciones.isNotEmpty()) {
+                    cargarFeed(forzar = true)
+                }
+            }
+        }
     }
 
     private fun observarSesion() {
