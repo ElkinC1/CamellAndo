@@ -254,6 +254,19 @@ fun AppNavigation() {
         }
 
         composable(
+            route = Screen.CreateDirectOffer.route,
+            arguments = listOf(navArgument("providerId") { type = NavType.StringType })
+        ) {
+            CreateOfferDialog(
+                onDismiss = { navController.popBackStack() },
+                onOfertar = {
+                    notificationsViewModel.refresh()
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(
             route = Screen.ProviderProfile.route,
             arguments = listOf(
                 navArgument("userId") {
@@ -306,6 +319,9 @@ fun AppNavigation() {
                         cvViewModel = providerCvViewModel,
                         onBack = { navController.popBackStack() },
                         onStartChat = navigateToChatWithUser,
+                        onRequestQuote = { providerId ->
+                            navController.navigate(Screen.CreateDirectOffer.createRoute(providerId)) { launchSingleTop = true }
+                        },
                         onNavigateToPortfolio = {
                             navController.navigate(
                                 Screen.ProviderDetail.createRoute(cvState.profile?.id ?: targetUserId)
@@ -526,6 +542,10 @@ fun AppNavigation() {
             arguments = listOf(navArgument("offerId") { type = NavType.StringType })
         ) {
             NegotiationFlowScreen(
+                onOpenChat = { userId ->
+                    navController.popBackStack()
+                    navigateToChatWithUser(userId)
+                },
                 onClose = {
                     notificationsViewModel.refresh()
                     navController.popBackStack()
@@ -637,6 +657,12 @@ fun AppNavigation() {
                 navController = navController,
                 onBack = {
                     navController.popBackStack()
+                },
+                onOpenUserProfile = { userId ->
+                    navController.navigate(Screen.ProviderProfile.createRoute(userId)) { launchSingleTop = true }
+                },
+                onQuote = { userId ->
+                    navController.navigate(Screen.ProviderProfile.createRoute(userId)) { launchSingleTop = true }
                 },
                 unreadMessagesCount = chatUiState.unreadMessagesCount
             )

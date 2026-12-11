@@ -8,7 +8,7 @@ data class OfferDto(
     val id: String,
 
     @SerialName("post_id")
-    val postId: String,
+    val postId: String? = null,
 
     @SerialName("client_id")
     val clientId: String,

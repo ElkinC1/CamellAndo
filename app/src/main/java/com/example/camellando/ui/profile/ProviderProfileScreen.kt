@@ -52,6 +52,7 @@ fun ProviderProfileScreen(
     cvViewModel: ProviderCvViewModel,
     onBack: (() -> Unit)? = null,
     onStartChat: (String) -> Unit = {},
+    onRequestQuote: (String) -> Unit = {},
     onNavigateToPortfolio: () -> Unit = {},
     onSignOut: () -> Unit = {},
     isSigningOut: Boolean = false,
@@ -152,6 +153,13 @@ fun ProviderProfileScreen(
             ) {
                 Text("Enviar mensaje")
             }
+            OutlinedButton(
+                onClick = { cvState.profile?.id?.let(onRequestQuote) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                enabled = !cvState.isLoading
+            ) {
+                Text("Solicitar cotización")
+            }
         }
         ProviderCvCard(
             state = cvState,
@@ -172,6 +180,7 @@ fun ProviderProfileScreen(
             posts = cvState.posts
         )
     }
+
 }
 
 @Composable

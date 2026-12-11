@@ -633,6 +633,7 @@ private fun HomeContent(
                 onGuardarEdicionComentario = onGuardarEdicionComentario,
                 onCancelarEdicionComentario = onCancelarEdicionComentario,
                 onSolicitarEliminarComentario = onSolicitarEliminarComentario,
+                onNavigateToUser = { userId -> onNavigateToProviderProfile(userId) },
                 onDismiss = onCerrarComentarios
             )
         }
@@ -1429,6 +1430,7 @@ private fun ComentariosDialog(
     onGuardarEdicionComentario: () -> Unit,
     onCancelarEdicionComentario: () -> Unit,
     onSolicitarEliminarComentario: (String) -> Unit,
+    onNavigateToUser: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val primaryBlue = Color(0xFF9A6700)
@@ -1509,7 +1511,8 @@ private fun ComentariosDialog(
                                     onEditar = { onIniciarEdicionComentario(comentario) },
                                     onEliminar = { onSolicitarEliminarComentario(comentario.id) },
                                     onToggleLike = { onToggleLikeComentario(comentario.id) },
-                                    onResponder = { onResponder(comentario) }
+                                    onResponder = { onResponder(comentario) },
+                                    onNavigateToUser = { onNavigateToUser(comentario.userId) }
                                 )
 
                                 // Respuestas ocultas por defecto (estilo Instagram)
@@ -1556,7 +1559,8 @@ private fun ComentariosDialog(
                                                 onEditar = { onIniciarEdicionComentario(respuesta) },
                                                 onEliminar = { onSolicitarEliminarComentario(respuesta.id) },
                                                 onToggleLike = { onToggleLikeComentario(respuesta.id) },
-                                                onResponder = { onResponder(respuesta) }
+                                                onResponder = { onResponder(respuesta) },
+                                                onNavigateToUser = { onNavigateToUser(respuesta.userId) }
                                             )
                                         }
 
@@ -1707,7 +1711,8 @@ private fun ComentarioItemCard(
     onEditar: () -> Unit,
     onEliminar: () -> Unit,
     onToggleLike: () -> Unit,
-    onResponder: () -> Unit
+    onResponder: () -> Unit,
+    onNavigateToUser: () -> Unit
 ) {
     val primaryBlue = Color(0xFF9A6700)
     var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
@@ -1757,7 +1762,7 @@ private fun ComentarioItemCard(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0F172A),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).clickable { onNavigateToUser() }
                 )
 
                 if (comentario.tiempo.isNotBlank()) {

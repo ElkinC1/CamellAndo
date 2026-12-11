@@ -9,7 +9,7 @@ interface OfferRepository {
     suspend fun getOffersByClient(clientId: String): Result<List<Offer>>
     suspend fun getOffersByProvider(providerId: String): Result<List<Offer>>
     suspend fun createOffer(
-        postId: String,
+        postId: String?,
         clientId: String,
         providerId: String,
         amountCents: Long,

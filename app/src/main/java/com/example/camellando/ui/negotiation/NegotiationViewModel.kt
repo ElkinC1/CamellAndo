@@ -46,6 +46,7 @@ data class NegotiationUiState(
     val currentAmountLabel: String = "",
     val serviceTitle: String = "",
     val canRespond: Boolean = false,
+    val otherPartyId: String? = null,
     val statusInfoMessage: String? = null,
     val errorMessage: String? = null,
     val counterOfferError: String? = null,
@@ -122,9 +123,11 @@ class NegotiationViewModel @Inject constructor(
             activeOffer = offer
 
             val data = withContext(Dispatchers.IO) {
-                val post = servicePostRepository.getPost(offer.postId).getOrNull()
-                val allPostOffers = offerRepository.getOffersForPost(offer.postId)
-                    .getOrDefault(listOf(offer))
+                val post = offer.postId?.let { servicePostRepository.getPost(it).getOrNull() }
+                val relatedOffers = offer.postId?.let { offerRepository.getOffersForPost(it).getOrDefault(emptyList()) }
+                    ?: (offerRepository.getOffersByClient(offer.clientId).getOrDefault(emptyList()) +
+                        offerRepository.getOffersByProvider(offer.providerId).getOrDefault(emptyList()))
+                val allPostOffers = (relatedOffers.ifEmpty { listOf(offer) })
                     .filter { it.clientId == offer.clientId && it.providerId == offer.providerId }
                 val offersById = allPostOffers.associateBy { it.id }
 
@@ -250,6 +253,7 @@ class NegotiationViewModel @Inject constructor(
                         currentAmountLabel = amountFormatted,
                         serviceTitle = taskTitle,
                         canRespond = canRespond,
+                        otherPartyId = otherPartyId,
                         statusInfoMessage = statusMsg
                     )
                 }
@@ -286,6 +290,7 @@ class NegotiationViewModel @Inject constructor(
                         currentAmountLabel = amountFormatted,
                         serviceTitle = taskTitle,
                         canRespond = canRespond,
+                        otherPartyId = otherPartyId,
                         statusInfoMessage = statusMsg
                     )
                 }

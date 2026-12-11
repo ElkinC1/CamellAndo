@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CreateOfferDto(
     @SerialName("post_id")
-    val postId: String,
+    val postId: String? = null,
 
     @SerialName("client_id")
     val clientId: String,

@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun NegotiationFlowScreen(
     onClose: () -> Unit,
     onViewAgreementDetails: () -> Unit,
+    onOpenChat: (String) -> Unit = {},
     viewModel: NegotiationViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,6 +76,7 @@ fun NegotiationFlowScreen(
                 isProcessing = state.isSubmitting,
                 statusMessage = state.statusInfoMessage,
                 errorMessage = state.errorMessage,
+                onOpenChat = { state.otherPartyId?.let(onOpenChat) },
                 onDismiss = onClose,
                 onAceptarOferta = viewModel::acceptCurrentOffer,
                 onContraoferta = viewModel::openCounterOfferInput,
@@ -90,6 +92,7 @@ fun NegotiationFlowScreen(
                 isProcessing = state.isSubmitting,
                 statusMessage = state.statusInfoMessage,
                 externalError = state.errorMessage,
+                onOpenChat = { state.otherPartyId?.let(onOpenChat) },
                 onDismiss = onClose,
                 onAceptarContraoferta = viewModel::acceptCurrentOffer,
                 onContraoferta = viewModel::openCounterOfferInput,

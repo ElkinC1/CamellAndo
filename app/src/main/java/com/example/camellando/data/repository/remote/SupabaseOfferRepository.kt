@@ -48,7 +48,7 @@ class SupabaseOfferRepository @Inject constructor(
         }
 
     override suspend fun createOffer(
-        postId: String,
+        postId: String?,
         clientId: String,
         providerId: String,
         amountCents: Long,

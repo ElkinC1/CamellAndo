@@ -68,6 +68,7 @@ fun OfferReceivedDialog(
     statusMessage: String? = null,
     errorMessage: String? = null,
     onDismiss: () -> Unit = {},
+    onOpenChat: () -> Unit = {},
     onAceptarOferta: () -> Unit = {},
     onContraoferta: () -> Unit = {},
     onRechazarOferta: () -> Unit = {}
@@ -83,6 +84,7 @@ fun OfferReceivedDialog(
             statusMessage = statusMessage,
             errorMessage = errorMessage,
             onDismiss = onDismiss,
+            onOpenChat = onOpenChat,
             onAceptarOferta = onAceptarOferta,
             onContraoferta = onContraoferta,
             onRechazarOferta = onRechazarOferta
@@ -98,6 +100,7 @@ private fun OfferReceivedContent(
     statusMessage: String?,
     errorMessage: String?,
     onDismiss: () -> Unit,
+    onOpenChat: () -> Unit = {},
     onAceptarOferta: () -> Unit,
     onContraoferta: () -> Unit,
     onRechazarOferta: () -> Unit
@@ -478,6 +481,9 @@ private fun OfferReceivedContent(
                 }
 
                 // Botones de Acción
+                TextButton(onClick = onOpenChat, modifier = Modifier.fillMaxWidth()) {
+                    Text("Abrir chat con este usuario", color = primaryBlue)
+                }
                 if (canRespond) {
                     Button(
                         onClick = onAceptarOferta,

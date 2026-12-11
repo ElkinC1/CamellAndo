@@ -9,6 +9,10 @@ sealed class Screen(val route: String) {
         fun createRoute(postId: String): String =
             "create_offer/${android.net.Uri.encode(postId)}"
     }
+    object CreateDirectOffer : Screen("create_direct_offer/{providerId}") {
+        fun createRoute(providerId: String): String =
+            "create_direct_offer/${android.net.Uri.encode(providerId)}"
+    }
     object Notifications : Screen("notifications")
     object Negotiation : Screen("negotiation/{offerId}") {
         fun createRoute(offerId: String): String =

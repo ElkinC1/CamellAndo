@@ -54,6 +54,8 @@ fun ChatScreen(
     navController: NavController? = null,
     onNavigate: (Screen) -> Unit = {},
     onBack: (() -> Unit)? = null,
+    onOpenUserProfile: (String) -> Unit = {},
+    onQuote: (String) -> Unit = {},
     unreadMessagesCount: Int = 0
 ) {
     val context = LocalContext.current
@@ -69,6 +71,8 @@ fun ChatScreen(
             lastSentMessageId = uiState.lastSentMessageId,
             errorMessage = uiState.errorMessage,
             onBack = viewModel::cerrarChat,
+            onOpenUserProfile = onOpenUserProfile,
+            onQuote = onQuote,
             onSendMessage = viewModel::enviarMensaje,
             onEditMessage = viewModel::editarMensaje,
             onDeleteMessage = viewModel::eliminarMensaje,
@@ -287,6 +291,8 @@ private fun ChatDetailView(
     lastSentMessageId: String?,
     errorMessage: String?,
     onBack: () -> Unit,
+    onOpenUserProfile: (String) -> Unit,
+    onQuote: (String) -> Unit,
     onSendMessage: (String) -> Unit,
     onEditMessage: (String, String) -> Unit,
     onDeleteMessage: (String) -> Unit,
@@ -351,7 +357,7 @@ private fun ChatDetailView(
                             }
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                        Column(modifier = Modifier.clickable { onOpenUserProfile(chat.otherUserId) }) {
                             Text(
                                 text = chat.otherUserName,
                                 fontSize = 15.sp,
@@ -364,6 +370,11 @@ private fun ChatDetailView(
                                 color = TextMuted
                             )
                         }
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { onQuote(chat.otherUserId) }) {
+                        Text("Cotizar", color = PrimaryBlue, fontWeight = FontWeight.SemiBold)
                     }
                 },
                 navigationIcon = {

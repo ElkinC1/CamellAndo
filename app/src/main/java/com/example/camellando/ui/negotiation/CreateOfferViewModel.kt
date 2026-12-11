@@ -44,6 +44,7 @@ class CreateOfferViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val postId: String? = savedStateHandle.get<String>("postId")?.takeIf { it.isNotBlank() }
+    private val directProviderId: String? = savedStateHandle.get<String>("providerId")?.takeIf { it.isNotBlank() }
 
     private val _uiState = MutableStateFlow(CreateOfferUiState())
     val uiState: StateFlow<CreateOfferUiState> = _uiState.asStateFlow()
@@ -58,12 +59,8 @@ class CreateOfferViewModel @Inject constructor(
     fun loadPost() {
         val id = postId
         if (id == null) {
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    errorMessage = "Selecciona una publicación válida para cotizar."
-                )
-            }
+            if (directProviderId != null) loadDirectProvider(directProviderId)
+            else _uiState.update { it.copy(isLoading = false, errorMessage = "No se encontró el destinatario de la cotización.") }
             return
         }
 
@@ -111,6 +108,31 @@ class CreateOfferViewModel @Inject constructor(
         }
     }
 
+    private fun loadDirectProvider(providerId: String) {
+        _uiState.update { it.copy(isLoading = true, errorMessage = null, offerSubmitted = false) }
+        viewModelScope.launch {
+            val uid = authRepository.getCurrentUserId().getOrNull()
+            currentUserId = uid
+            val profile = withContext(Dispatchers.IO) { profileRepository.getProfile(providerId).getOrNull() }
+            if (profile == null) {
+                _uiState.update { it.copy(isLoading = false, errorMessage = "No se pudo cargar el perfil del prestador.") }
+                return@launch
+            }
+            val isOwn = uid != null && uid == providerId
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    postCategory = "Cotización directa",
+                    providerName = profile.displayName,
+                    isOwnPost = isOwn,
+                    taskDescription = "",
+                    budgetText = "",
+                    errorMessage = if (isOwn) "No puedes enviarte una cotización a ti mismo." else null
+                )
+            }
+        }
+    }
+
     fun onTaskDescriptionChanged(value: String) {
         _uiState.update { it.copy(taskDescription = value, errorMessage = null) }
     }
@@ -124,6 +146,7 @@ class CreateOfferViewModel @Inject constructor(
     fun submitOffer() {
         val state = _uiState.value
         val post = loadedPost
+        val targetProviderId = post?.providerId ?: directProviderId
         val clientId = currentUserId
         if (state.isSubmitting) return
 
@@ -131,11 +154,11 @@ class CreateOfferViewModel @Inject constructor(
             _uiState.update { it.copy(errorMessage = "Inicia sesión para enviar una oferta.") }
             return
         }
-        if (post == null) {
-            _uiState.update { it.copy(errorMessage = "No se encontró el servicio seleccionado.") }
+        if (targetProviderId == null) {
+            _uiState.update { it.copy(errorMessage = "No se encontró el prestador destinatario.") }
             return
         }
-        if (clientId == post.providerId) {
+        if (clientId == targetProviderId) {
             _uiState.update { it.copy(errorMessage = "No puedes ofertar en tu propia publicación.") }
             return
         }
@@ -163,9 +186,9 @@ class CreateOfferViewModel @Inject constructor(
         viewModelScope.launch {
             val offerRes = withContext(Dispatchers.IO) {
                 offerRepository.createOffer(
-                    postId = post.id,
+                    postId = post?.id,
                     clientId = clientId,
-                    providerId = post.providerId,
+                    providerId = targetProviderId,
                     amountCents = amountCents,
                     message = cleanTask,
                     parentOfferId = null
@@ -180,7 +203,7 @@ class CreateOfferViewModel @Inject constructor(
                         val amountFormatted = String.format(Locale.US, "$%.2f", amountCents / 100.0)
                         runCatching {
                             notificationRepository.createNotification(
-                                recipientId = post.providerId,
+                                recipientId = targetProviderId,
                                 actorId = clientId,
                                 type = "OFFER_RECEIVED",
                                 title = "Nueva oferta recibida",

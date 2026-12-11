@@ -52,7 +52,8 @@ fun CounterOfferReceivedDialog(
     onContraoferta: () -> Unit = {},
     onRechazarContraoferta: () -> Unit = {},
     onAceptarOferta: (() -> Unit)? = null,
-    onRechazarOferta: (() -> Unit)? = null
+    onRechazarOferta: (() -> Unit)? = null,
+    onOpenChat: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val handleAceptar = onAceptarOferta ?: onAceptarContraoferta
@@ -107,7 +108,8 @@ fun CounterOfferReceivedDialog(
                 onDismissAlertaExito = {
                     viewModel.onDismissAlertaExito()
                     handleAceptar()
-                }
+                },
+                onOpenChat = onOpenChat
             )
         }
     }
@@ -123,7 +125,8 @@ fun CounterOfferReceivedContent(
     modifier: Modifier = Modifier,
     canRespond: Boolean = true,
     statusMessage: String? = null,
-    onDismissAlertaExito: () -> Unit = {}
+    onDismissAlertaExito: () -> Unit = {},
+    onOpenChat: () -> Unit = {}
 ) {
     val primaryBlue = Color(0xFF9A6700)
     val contraoferta = uiState.contraoferta
@@ -516,6 +519,9 @@ fun CounterOfferReceivedContent(
                 }
 
                 // Botones de Acción
+                TextButton(onClick = onOpenChat, modifier = Modifier.fillMaxWidth()) {
+                    Text("Abrir chat con este usuario", color = primaryBlue)
+                }
                 if (canRespond) {
                     Button(
                         onClick = onAceptarContraoferta,
