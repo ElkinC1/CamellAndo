@@ -748,12 +748,23 @@ private fun TarjetaServicioFeed(
                         shape = CircleShape,
                         color = Color(0xFFCBD5E1)
                     ) {
-                        Icon(
-                            Icons.Default.Person,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.padding(8.dp)
-                        )
+                        if (!servicio.avatarUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = servicio.avatarUrl,
+                                contentDescription = "Foto de perfil de ${servicio.nombreProveedor}",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.Person,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
                     }
 
                     if (servicio.estaDisponibleHoy) {
@@ -1319,15 +1330,25 @@ private fun ReaccionesPostDialog(
                                         Box(
                                             modifier = Modifier
                                                 .size(34.dp)
+                                                .clip(CircleShape)
                                                 .background(primaryBlue.copy(alpha = 0.14f), CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
-                                                text = usuario.inicial,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = primaryBlue
-                                            )
+                                            if (!usuario.avatarUrl.isNullOrBlank()) {
+                                                AsyncImage(
+                                                    model = usuario.avatarUrl,
+                                                    contentDescription = "Foto de perfil de ${usuario.nombre}",
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = usuario.inicial,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = primaryBlue
+                                                )
+                                            }
                                         }
 
                                         Text(
@@ -1690,15 +1711,25 @@ private fun ComentarioItemCard(
                 Box(
                     modifier = Modifier
                         .size(22.dp)
+                        .clip(CircleShape)
                         .background(primaryBlue.copy(alpha = 0.15f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = comentario.autorInicial,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = primaryBlue
-                    )
+                    if (!comentario.autorAvatarUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = comentario.autorAvatarUrl,
+                            contentDescription = "Foto de perfil de ${comentario.autorNombre}",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            text = comentario.autorInicial,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryBlue
+                        )
+                    }
                 }
 
                 Text(

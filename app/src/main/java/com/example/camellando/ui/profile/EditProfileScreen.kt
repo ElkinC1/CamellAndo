@@ -1,12 +1,14 @@
 package com.example.camellando.ui.profile
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,6 +94,7 @@ fun EditProfileScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    BackHandler(onBack = onBack)
 
     var expandedCanton by remember { mutableStateOf(false) }
     var expandedOficio by remember { mutableStateOf(false) }
@@ -102,6 +105,11 @@ fun EditProfileScreen(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         viewModel.onAvatarSelected(uri)
+    }
+    val pickPortfolioPhotosLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(MAX_PORTFOLIO_PHOTOS)
+    ) { uris ->
+        viewModel.onPortfolioPhotosSelected(uris)
     }
 
     LaunchedEffect(state.saveSucceeded) {
@@ -544,6 +552,198 @@ fun EditProfileScreen(
                                 modifier = Modifier.weight(1f),
                                 colors = editTextFieldColors()
                             )
+                        }
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Mi portafolio",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EditTextDark
+                        )
+                        Text(
+                            text = "Agrega trabajos realizados y fotos reales para que los clientes puedan ver tu experiencia.",
+                            fontSize = 13.sp,
+                            color = EditTextMuted
+                        )
+
+                        if (state.isPortfolioLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                color = EditBlue,
+                                strokeWidth = 2.dp
+                            )
+                        } else if (state.portfolioItems.isEmpty()) {
+                            Text(
+                                text = "Todavía no tienes trabajos en tu portafolio.",
+                                fontSize = 13.sp,
+                                color = EditTextMuted
+                            )
+                        } else {
+                            state.portfolioItems.forEach { item ->
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = item.title,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = EditTextDark
+                                    )
+                                    if (item.description.isNotBlank()) {
+                                        Text(
+                                            text = item.description,
+                                            fontSize = 12.sp,
+                                            color = EditTextMuted
+                                        )
+                                    }
+                                    if (item.imageUrls.isNotEmpty()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(
+                                                    androidx.compose.foundation.rememberScrollState()
+                                                ),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            item.imageUrls.forEach { imageUrl ->
+                                                AsyncImage(
+                                                    model = imageUrl,
+                                                    contentDescription = "Foto de ${item.title}",
+                                                    modifier = Modifier
+                                                        .size(76.dp)
+                                                        .clip(RoundedCornerShape(10.dp)),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = state.portfolioTitle,
+                            onValueChange = viewModel::onPortfolioTitleChanged,
+                            label = { Text("Nombre del trabajo") },
+                            placeholder = { Text("Ej. Instalación eléctrica residencial") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = editTextFieldColors()
+                        )
+                        OutlinedTextField(
+                            value = state.portfolioDescription,
+                            onValueChange = viewModel::onPortfolioDescriptionChanged,
+                            label = { Text("Descripción (opcional)") },
+                            placeholder = { Text("Describe brevemente el trabajo realizado") },
+                            minLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = editTextFieldColors()
+                        )
+
+                        OutlinedButton(
+                            onClick = {
+                                pickPortfolioPhotosLauncher.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                                    )
+                                )
+                            },
+                            enabled = !state.isAddingPortfolioItem && !state.isPortfolioLoading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (state.selectedPortfolioPhotos.isEmpty()) {
+                                    "Seleccionar fotos (máximo $MAX_PORTFOLIO_PHOTOS)"
+                                } else {
+                                    "Cambiar fotos (${state.selectedPortfolioPhotos.size}/$MAX_PORTFOLIO_PHOTOS)"
+                                }
+                            )
+                        }
+
+                        if (state.selectedPortfolioPhotos.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(
+                                        androidx.compose.foundation.rememberScrollState()
+                                    ),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                state.selectedPortfolioPhotos.forEach { uri ->
+                                    Box(modifier = Modifier.size(76.dp)) {
+                                        AsyncImage(
+                                            model = uri,
+                                            contentDescription = "Foto seleccionada para el portafolio",
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(10.dp)),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                        IconButton(
+                                            onClick = { viewModel.removeSelectedPortfolioPhoto(uri) },
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(28.dp)
+                                                .background(Color.White, CircleShape)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DeleteOutline,
+                                                contentDescription = "Quitar foto",
+                                                tint = Color(0xFFB91C1C),
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        state.portfolioErrorMessage?.let { error ->
+                            Text(
+                                text = error,
+                                color = Color(0xFFB91C1C),
+                                fontSize = 13.sp
+                            )
+                        }
+                        state.portfolioSuccessMessage?.let { message ->
+                            Text(
+                                text = message,
+                                color = Color(0xFF15803D),
+                                fontSize = 13.sp
+                            )
+                        }
+
+                        Button(
+                            onClick = viewModel::addPortfolioItem,
+                            enabled = !state.isAddingPortfolioItem &&
+                                !state.isPortfolioLoading &&
+                                state.portfolioTitle.isNotBlank() &&
+                                state.selectedPortfolioPhotos.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = EditBlue)
+                        ) {
+                            if (state.isAddingPortfolioItem) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(if (state.isAddingPortfolioItem) "Subiendo trabajo..." else "Agregar al portafolio")
                         }
                     }
                 }

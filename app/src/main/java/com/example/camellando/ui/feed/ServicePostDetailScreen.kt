@@ -203,15 +203,25 @@ fun ServicePostDetailScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(48.dp)
+                                            .clip(CircleShape)
                                             .background(PostDetailBlue, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(
-                                            provider?.displayName?.firstOrNull()?.uppercase() ?: "P",
-                                            color = Color.White,
-                                            fontSize = 20.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        if (!state.providerAvatarUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = state.providerAvatarUrl,
+                                                contentDescription = "Foto de perfil de ${provider?.displayName ?: "Prestador"}",
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        } else {
+                                            Text(
+                                                provider?.displayName?.firstOrNull()?.uppercase() ?: "P",
+                                                color = Color.White,
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {

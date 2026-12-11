@@ -5,35 +5,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.camellando.data.local.AccountProfileLocalDataSource
 import com.example.camellando.data.model.Profile
+import com.example.camellando.data.model.ServiceContractStatus
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ContractReviewRepository
+import com.example.camellando.data.repository.NotificationRepository
+import com.example.camellando.data.repository.OfferRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.ServiceContractRepository
+import com.example.camellando.data.repository.ServicePostRepository
 import com.example.camellando.data.repository.StorageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
-
-data class ClientContractItem(
-    val id: String,
-    val providerId: String,
-    val providerName: String,
-    val providerProfession: String,
-    val statusLabel: String,
-    val priceLabel: String,
-    val rating: Int?,
-    val reviewText: String?,
-    val dateLabel: String
-)
 
 data class ClientProfileUiState(
     val isLoading: Boolean = true,
@@ -42,7 +31,10 @@ data class ClientProfileUiState(
     val avatarUrl: String? = null,
     val accountEmail: String? = null,
     val showLocationOnProfile: Boolean = true,
-    val contracts: List<ClientContractItem> = emptyList(),
+    val contracts: List<ContractHistoryItem> = emptyList(),
+    val selectedContract: ContractHistoryItem? = null,
+    val isUpdatingContract: Boolean = false,
+    val contractActionError: String? = null,
     val errorMessage: String? = null
 )
 
@@ -52,7 +44,10 @@ class ClientProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
     private val serviceContractRepository: ServiceContractRepository,
+    private val servicePostRepository: ServicePostRepository,
+    private val offerRepository: OfferRepository,
     private val contractReviewRepository: ContractReviewRepository,
+    private val notificationRepository: NotificationRepository,
     private val storageRepository: StorageRepository,
     private val accountProfileLocalDataSource: AccountProfileLocalDataSource
 ) : ViewModel() {
@@ -127,52 +122,28 @@ class ClientProfileViewModel @Inject constructor(
             profileRes
                 .onSuccess { profile ->
                     val contracts = withContext(Dispatchers.IO) {
-                        val rawContracts = serviceContractRepository.getContractsForUser(targetUserId)
-                            .getOrDefault(emptyList())
-                            .sortedByDescending { it.createdAt }
-                        val providerIds = rawContracts.map { it.providerId }.distinct()
-                        val profilesById = profileRepository.getProfilesByIds(providerIds)
-                            .getOrDefault(emptyList())
-                            .associateBy { it.id }
-
-                        coroutineScope {
-                            rawContracts.map { contract ->
-                                async {
-                                    val providerProfile = profilesById[contract.providerId]
-                                        ?: profileRepository.getProfile(contract.providerId).getOrNull()
-                                    val reviews = contractReviewRepository.getReviewsForContract(contract.id)
-                                        .getOrDefault(emptyList())
-                                    val myReview = reviews.firstOrNull { it.reviewerId == targetUserId } ?: reviews.firstOrNull()
-                                    ClientContractItem(
-                                        id = contract.id,
-                                        providerId = contract.providerId,
-                                        providerName = providerProfile?.displayName?.ifBlank { null } ?: "Proveedor",
-                                        providerProfession = providerProfile?.occupation?.ifBlank { null }
-                                            ?: providerProfile?.bio?.ifBlank { null }
-                                            ?: "Servicio profesional",
-                                        statusLabel = when (contract.status.name) {
-                                            "COMPLETED" -> "Finalizado"
-                                            "IN_PROGRESS" -> "En progreso"
-                                            "CANCELLED" -> "Cancelado"
-                                            else -> "Activo"
-                                        },
-                                        priceLabel = "$${contract.agreedPriceCents / 100}",
-                                        rating = myReview?.rating,
-                                        reviewText = myReview?.review,
-                                        dateLabel = contract.createdAt.take(10)
-                                    )
-                                }
-                            }.awaitAll()
-                        }
+                        loadContractHistoryItems(
+                            targetUserId = targetUserId,
+                            serviceContractRepository = serviceContractRepository,
+                            profileRepository = profileRepository,
+                            servicePostRepository = servicePostRepository,
+                            offerRepository = offerRepository,
+                            contractReviewRepository = contractReviewRepository,
+                            storageRepository = storageRepository
+                        )
                     }
-                    _uiState.update {
-                        it.copy(
+                    _uiState.update { state ->
+                        val updatedSelected = state.selectedContract?.let { sel ->
+                            contracts.find { it.id == sel.id }
+                        }
+                        state.copy(
                             isLoading = false,
                             isOwnProfile = isOwnProfile,
                             profile = profile,
                             avatarUrl = resolveAvatarUrl(profile.avatarPath),
                             accountEmail = accountEmail,
                             contracts = contracts,
+                            selectedContract = updatedSelected,
                             errorMessage = null
                         )
                     }
@@ -184,6 +155,73 @@ class ClientProfileViewModel @Inject constructor(
                             isOwnProfile = isOwnProfile,
                             accountEmail = accountEmail,
                             errorMessage = error.localizedMessage ?: "No se pudo cargar tu perfil."
+                        )
+                    }
+                }
+        }
+    }
+
+    fun selectContract(contract: ContractHistoryItem) {
+        _uiState.update { it.copy(selectedContract = contract, contractActionError = null) }
+    }
+
+    fun dismissContractDetail() {
+        if (_uiState.value.isUpdatingContract) return
+        _uiState.update { it.copy(selectedContract = null, contractActionError = null) }
+    }
+
+    fun finalizeContract(rating: Int?, reviewText: String?) {
+        updateSelectedContractStatus(ServiceContractStatus.COMPLETED, rating, reviewText)
+    }
+
+    fun cancelContract() {
+        updateSelectedContractStatus(ServiceContractStatus.CANCELLED, null, null)
+    }
+
+    private fun updateSelectedContractStatus(
+        newStatus: ServiceContractStatus,
+        rating: Int?,
+        reviewText: String?
+    ) {
+        val state = _uiState.value
+        val contract = state.selectedContract ?: return
+        val currentProfile = state.profile ?: return
+        if (!state.isOwnProfile || state.isUpdatingContract) return
+
+        _uiState.update { it.copy(isUpdatingContract = true, contractActionError = null) }
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                updateContractHistoryStatus(
+                    contract = contract,
+                    currentUserId = currentProfile.id,
+                    currentUserName = currentProfile.displayName,
+                    newStatus = newStatus,
+                    rating = rating,
+                    reviewText = reviewText,
+                    serviceContractRepository = serviceContractRepository,
+                    contractReviewRepository = contractReviewRepository,
+                    notificationRepository = notificationRepository
+                )
+            }
+            res
+                .onSuccess { updatedContract ->
+                    _uiState.update { current ->
+                        current.copy(
+                            isUpdatingContract = false,
+                            contracts = current.contracts.map {
+                                if (it.id == updatedContract.id) updatedContract else it
+                            },
+                            selectedContract = updatedContract,
+                            contractActionError = null
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isUpdatingContract = false,
+                            contractActionError = error.localizedMessage
+                                ?: "No se pudo actualizar la contratación."
                         )
                     }
                 }

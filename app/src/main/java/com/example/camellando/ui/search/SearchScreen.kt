@@ -14,7 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.example.camellando.ui.components.BottomNavigationBar
 import com.example.camellando.ui.navigation.Screen
 import java.util.Locale
@@ -299,6 +302,7 @@ private fun ProviderResultCard(
                 Box(
                     Modifier
                         .size(62.dp)
+                        .clip(CircleShape)
                         .background(
                             if (provider.isActive) {
                                 SearchBlue
@@ -309,16 +313,25 @@ private fun ProviderResultCard(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        provider.name
-                            .split(" ")
-                            .take(2)
-                            .mapNotNull { it.firstOrNull() }
-                            .joinToString(""),
-                        color = Color.White,
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (!provider.avatarUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = provider.avatarUrl,
+                            contentDescription = "Foto de perfil de ${provider.name}",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            provider.name
+                                .split(" ")
+                                .take(2)
+                                .mapNotNull { it.firstOrNull() }
+                                .joinToString(""),
+                            color = Color.White,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(12.dp))

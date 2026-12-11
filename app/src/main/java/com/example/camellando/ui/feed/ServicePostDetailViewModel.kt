@@ -21,6 +21,7 @@ data class ServicePostDetailUiState(
     val isLoading: Boolean = true,
     val post: ServicePost? = null,
     val provider: Profile? = null,
+    val providerAvatarUrl: String? = null,
     val imageUrls: List<String> = emptyList(),
     val imageErrorMessage: String? = null,
     val errorMessage: String? = null
@@ -57,6 +58,9 @@ class ServicePostDetailViewModel @Inject constructor(
                         isLoading = false,
                         post = post,
                         provider = provider,
+                        providerAvatarUrl = provider?.avatarPath?.takeIf { it.isNotBlank() }?.let {
+                            storageRepository.getPublicImageUrl(it)
+                        },
                         imageUrls = imageUrls,
                         imageErrorMessage = if (imagesResult.isFailure) {
                             "No se pudieron cargar las fotos de esta publicación."

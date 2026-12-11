@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.camellando.data.repository.ContractReviewRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.ServicePostRepository
+import com.example.camellando.data.repository.StorageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -23,6 +24,7 @@ import javax.inject.Inject
 data class SearchProviderItem(
     val id: String,
     val name: String,
+    val avatarUrl: String? = null,
     val profession: String,
     val categories: List<String>,
     val rating: Float,
@@ -62,7 +64,8 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val servicePostRepository: ServicePostRepository,
-    private val contractReviewRepository: ContractReviewRepository
+    private val contractReviewRepository: ContractReviewRepository,
+    private val storageRepository: StorageRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -145,6 +148,9 @@ class SearchViewModel @Inject constructor(
                             SearchProviderItem(
                                 id = profile.id,
                                 name = profile.displayName.ifBlank { "Proveedor" },
+                                avatarUrl = profile.avatarPath?.takeIf { it.isNotBlank() }?.let {
+                                    storageRepository.getPublicImageUrl(it)
+                                },
                                 profession = profile.occupation?.ifBlank { null }
                                     ?: profile.bio?.ifBlank { null }
                                     ?: providerPosts.firstOrNull()?.category

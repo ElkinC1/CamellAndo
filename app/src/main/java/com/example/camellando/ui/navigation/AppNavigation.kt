@@ -27,6 +27,8 @@ import com.example.camellando.ui.notifications.*
 import com.example.camellando.ui.profile.*
 import com.example.camellando.ui.search.*
 
+private const val PROFILE_CHANGED_AFTER_EDIT = "profileChangedAfterEdit"
+
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
@@ -250,6 +252,16 @@ fun AppNavigation() {
             val targetUserId = backStackEntry.arguments?.getString("userId")
             val providerCvViewModel: ProviderCvViewModel = hiltViewModel()
             val cvState by providerCvViewModel.uiState.collectAsStateWithLifecycle()
+            val profileChangedAfterEdit by backStackEntry.savedStateHandle
+                .getStateFlow(PROFILE_CHANGED_AFTER_EDIT, false)
+                .collectAsStateWithLifecycle()
+
+            LaunchedEffect(profileChangedAfterEdit) {
+                if (profileChangedAfterEdit) {
+                    providerCvViewModel.refresh()
+                    backStackEntry.savedStateHandle[PROFILE_CHANGED_AFTER_EDIT] = false
+                }
+            }
 
             when {
                 cvState.isLoading -> Box(
@@ -347,9 +359,12 @@ fun AppNavigation() {
             )
         }
 
-        composable(Screen.MyProfile.route) {
+        composable(Screen.MyProfile.route) { backStackEntry ->
             val profileViewModel: ClientProfileViewModel = hiltViewModel()
             val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
+            val profileChangedAfterEdit by backStackEntry.savedStateHandle
+                .getStateFlow(PROFILE_CHANGED_AFTER_EDIT, false)
+                .collectAsStateWithLifecycle()
 
             when {
                 profileState.isLoading -> Box(
@@ -361,6 +376,12 @@ fun AppNavigation() {
 
                 profileState.profile?.role == com.example.camellando.data.model.UserRole.PROVIDER -> {
                     val providerCvViewModel: ProviderCvViewModel = hiltViewModel()
+                    LaunchedEffect(profileChangedAfterEdit) {
+                        if (profileChangedAfterEdit) {
+                            providerCvViewModel.refresh()
+                            backStackEntry.savedStateHandle[PROFILE_CHANGED_AFTER_EDIT] = false
+                        }
+                    }
                     Column(Modifier.fillMaxSize()) {
                         ProviderProfileScreen(
                             modifier = Modifier.weight(1f),
@@ -579,8 +600,12 @@ fun AppNavigation() {
         }
 
         composable(Screen.EditProfile.route) {
+            val previousProfileEntry = navController.previousBackStackEntry
             EditProfileScreen(
-                onBack = { navController.popBackStack() }
+                onBack = {
+                    previousProfileEntry?.savedStateHandle?.set(PROFILE_CHANGED_AFTER_EDIT, true)
+                    navController.popBackStack()
+                }
             )
         }
 

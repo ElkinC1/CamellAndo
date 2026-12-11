@@ -9,6 +9,7 @@ import com.example.camellando.data.local.AccountProfileLocalDataSource
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ContractReviewRepository
+import com.example.camellando.data.repository.PortfolioRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.ServicePostRepository
 import com.example.camellando.data.repository.StorageRepository
@@ -44,6 +45,13 @@ data class ProviderPostItem(
     val createdAt: String
 )
 
+data class ProviderPortfolioItem(
+    val id: String,
+    val title: String,
+    val description: String,
+    val imageUrls: List<String>
+)
+
 data class ProviderCvUiState(
     val isLoading: Boolean = true,
     val isUploading: Boolean = false,
@@ -55,6 +63,8 @@ data class ProviderCvUiState(
     val showLocationOnProfile: Boolean = true,
     val reviews: List<ProviderReviewItem> = emptyList(),
     val posts: List<ProviderPostItem> = emptyList(),
+    val portfolioItems: List<ProviderPortfolioItem> = emptyList(),
+    val portfolioErrorMessage: String? = null,
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val cvUrl: String? = null
@@ -67,6 +77,7 @@ class ProviderCvViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val storageRepository: StorageRepository,
     private val servicePostRepository: ServicePostRepository,
+    private val portfolioRepository: PortfolioRepository,
     private val contractReviewRepository: ContractReviewRepository,
     private val accountProfileLocalDataSource: AccountProfileLocalDataSource
 ) : ViewModel() {
@@ -156,7 +167,7 @@ class ProviderCvViewModel @Inject constructor(
                         return@onSuccess
                     }
                     currentProfile = profile
-                    val (reviews, posts) = withContext(Dispatchers.IO) {
+                    val (reviews, posts, portfolioResult) = withContext(Dispatchers.IO) {
                         coroutineScope {
                             val reviewsDeferred = async {
                                 val rawReviews = contractReviewRepository.getReviewsForUser(targetUserId)
@@ -203,7 +214,12 @@ class ProviderCvViewModel @Inject constructor(
                                     }
                                 }.awaitAll()
                             }
-                            reviewsDeferred.await() to postsDeferred.await()
+                            val portfolioDeferred = async { loadPortfolio(targetUserId) }
+                            Triple(
+                                reviewsDeferred.await(),
+                                postsDeferred.await(),
+                                portfolioDeferred.await()
+                            )
                         }
                     }
                     _uiState.update {
@@ -215,7 +231,9 @@ class ProviderCvViewModel @Inject constructor(
                             profile = profile,
                             avatarUrl = resolveAvatarUrl(profile.avatarPath),
                             reviews = reviews,
-                            posts = posts
+                            posts = posts,
+                            portfolioItems = portfolioResult.first,
+                            portfolioErrorMessage = portfolioResult.second
                         )
                     }
                 }
@@ -232,6 +250,43 @@ class ProviderCvViewModel @Inject constructor(
                         )
                     }
                 }
+        }
+    }
+
+    private suspend fun loadPortfolio(
+        providerId: String
+    ): Pair<List<ProviderPortfolioItem>, String?> = coroutineScope {
+        val portfolio = portfolioRepository.getPortfolioByProvider(providerId).getOrElse {
+            return@coroutineScope emptyList<ProviderPortfolioItem>() to
+                "No se pudo cargar el portafolio."
+        } ?: return@coroutineScope emptyList<ProviderPortfolioItem>() to null
+
+        val items = portfolioRepository.getItems(portfolio.id).getOrElse {
+            return@coroutineScope emptyList<ProviderPortfolioItem>() to
+                "No se pudo cargar el portafolio."
+        }
+
+        val loadedItems = items.sortedBy { it.position }.map { item ->
+            async {
+                val imageResult = portfolioRepository.getItemImages(item.id)
+                val imageUrls = imageResult.getOrNull()
+                    ?.sortedBy { it.position }
+                    ?.map { storageRepository.getPublicImageUrl(it.storagePath) }
+                    .orEmpty()
+                ProviderPortfolioItem(
+                    id = item.id,
+                    title = item.title?.ifBlank { null } ?: "Trabajo realizado",
+                    description = item.description.orEmpty(),
+                    imageUrls = imageUrls
+                ) to imageResult.isFailure
+            }
+        }.awaitAll()
+
+        val hasImageLoadErrors = loadedItems.any { it.second }
+        loadedItems.map { it.first } to if (hasImageLoadErrors) {
+            "Algunas imágenes del portafolio no se pudieron cargar."
+        } else {
+            null
         }
     }
 

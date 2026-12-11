@@ -16,6 +16,7 @@ data class ComentarioModel(
     val userId: String = "",
     val autorNombre: String = "Usuario",
     val autorInicial: String = "U",
+    val autorAvatarUrl: String? = null,
     val contenido: String = "",
     val parentCommentId: String? = null,
     val respondiendoANombre: String? = null,
@@ -30,6 +31,7 @@ data class ReaccionUsuarioModel(
     val userId: String = "",
     val nombre: String = "Usuario",
     val inicial: String = "U",
+    val avatarUrl: String? = null,
     val esUsuarioActual: Boolean = false
 )
 
@@ -37,6 +39,7 @@ data class ServicioModel(
     val id: String = "",
     val providerId: String = "",
     val nombreProveedor: String = "",
+    val avatarUrl: String? = null,
     val profesion: String = "",
     val esVerificado: Boolean = false,
     val tiempoPublicacion: String = "",

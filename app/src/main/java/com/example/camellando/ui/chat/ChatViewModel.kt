@@ -52,6 +52,7 @@ data class ChatPreviewItem(
     val id: String,
     val otherUserId: String,
     val otherUserName: String,
+    val otherUserAvatarUrl: String? = null,
     val profession: String,
     val lastMessage: String,
     val time: String,
@@ -93,7 +94,35 @@ class ChatViewModel @Inject constructor(
 
     init {
         cargarChats()
+        observarActualizacionesPerfil()
     }
+
+    private fun observarActualizacionesPerfil() {
+        viewModelScope.launch {
+            profileRepository.profileUpdates.collect { updated ->
+                val avatarUrl = resolveAvatarUrl(updated.avatarPath)
+                _uiState.update { state ->
+                    val updatedChats = state.chats.map { chat ->
+                        if (chat.otherUserId == updated.id) {
+                            chat.copy(
+                                otherUserName = updated.displayName.ifBlank { chat.otherUserName },
+                                otherUserAvatarUrl = avatarUrl,
+                                profession = updated.occupation?.ifBlank { null }
+                                    ?: updated.bio?.ifBlank { null }
+                                    ?: chat.profession
+                            )
+                        } else {
+                            chat
+                        }
+                    }
+                    state.copy(chats = updatedChats)
+                }
+            }
+        }
+    }
+
+    private fun resolveAvatarUrl(avatarPath: String?): String? =
+        avatarPath?.takeIf { it.isNotBlank() }?.let { storageRepository.getPublicImageUrl(it) }
 
     fun cargarChats() {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -127,6 +156,7 @@ class ChatViewModel @Inject constructor(
                                 id = chat.id,
                                 otherUserId = otherUserId,
                                 otherUserName = otherProfile?.displayName?.ifBlank { null } ?: "Usuario",
+                                otherUserAvatarUrl = resolveAvatarUrl(otherProfile?.avatarPath),
                                 profession = otherProfile?.occupation?.ifBlank { null }
                                     ?: otherProfile?.bio?.ifBlank { null }
                                     ?: "CamellAndo",
@@ -233,6 +263,7 @@ class ChatViewModel @Inject constructor(
                         id = chat.id,
                         otherUserId = otherUserId,
                         otherUserName = profile?.displayName?.ifBlank { null } ?: "Usuario",
+                        otherUserAvatarUrl = resolveAvatarUrl(profile?.avatarPath),
                         profession = profile?.occupation?.ifBlank { null }
                             ?: profile?.bio?.ifBlank { null }
                             ?: "CamellAndo",

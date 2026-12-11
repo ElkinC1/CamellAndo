@@ -37,9 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import com.example.camellando.R
 import coil.compose.AsyncImage
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -162,7 +159,11 @@ fun ProviderProfileScreen(
             onOpenCv = { cvViewModel.openCv() }
         )
         Spacer(modifier = Modifier.height(12.dp))
-        PortfolioSummary(onViewPortfolio = {onNavigateToPortfolio()})
+        PortfolioSummary(
+            items = cvState.portfolioItems,
+            errorMessage = cvState.portfolioErrorMessage,
+            onViewPortfolio = onNavigateToPortfolio
+        )
         Spacer(Modifier.height(12.dp))
         RecentReviews(reviews = cvState.reviews)
         Spacer(Modifier.height(12.dp))
@@ -446,6 +447,8 @@ private fun ProviderHeader(
 
 @Composable
 private fun PortfolioSummary(
+    items: List<ProviderPortfolioItem>,
+    errorMessage: String?,
     onViewPortfolio: () -> Unit = {}
 ) {
     androidx.compose.material3.Card(
@@ -492,28 +495,39 @@ private fun PortfolioSummary(
 
             Spacer(Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(
-                        androidx.compose.foundation.rememberScrollState()
-                    )
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                PortfolioImage(
-                    imageRes = R.drawable.portfolio_electrical,
-                    description = "Instalación eléctrica"
+            if (items.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items.forEach { item ->
+                            if (item.imageUrls.isEmpty()) {
+                                PortfolioImage(item, null)
+                            } else {
+                                item.imageUrls.forEach { imageUrl ->
+                                    PortfolioImage(item, imageUrl)
+                                }
+                            }
+                    }
+                }
+            } else {
+                Text(
+                    text = errorMessage ?: "Aún no hay trabajos agregados al portafolio.",
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    fontSize = 14.sp,
+                    color = if (errorMessage == null) ProfileGray else Color(0xFFB91C1C)
                 )
+            }
 
-                PortfolioImage(
-                    imageRes = R.drawable.portfolio_lighting,
-                    description = "Iluminación residencial"
-                )
-
-                PortfolioImage(
-                    imageRes = R.drawable.portfolio_wiring,
-                    description = "Cableado eléctrico"
+            if (items.isNotEmpty() && errorMessage != null) {
+                Text(
+                    text = errorMessage,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    fontSize = 13.sp,
+                    color = Color(0xFFB91C1C)
                 )
             }
         }
@@ -522,33 +536,52 @@ private fun PortfolioSummary(
 
 @Composable
 private fun PortfolioImage(
-    imageRes: Int,
-    description: String
+    item: ProviderPortfolioItem,
+    imageUrl: String?
 ) {
     Column(
         modifier = Modifier.width(155.dp)
     ) {
-        Image(
-            painter = painterResource(id = imageRes),
-            contentDescription = description,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(105.dp)
-                .background(
-                    Color(0xFFE5E7EB),
-                    RoundedCornerShape(12.dp)
-                ),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop
-        )
+        if (imageUrl != null) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = item.title,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(105.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFE5E7EB)),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(105.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFE5E7EB)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Sin imagen", fontSize = 12.sp, color = ProfileGray)
+            }
+        }
 
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = description,
+            text = item.title,
             fontSize = 13.sp,
             color = ProfileText,
             fontWeight = FontWeight.Medium
         )
+        if (item.description.isNotBlank()) {
+            Text(
+                text = item.description,
+                fontSize = 12.sp,
+                color = ProfileGray,
+                maxLines = 2
+            )
+        }
     }
 }
 

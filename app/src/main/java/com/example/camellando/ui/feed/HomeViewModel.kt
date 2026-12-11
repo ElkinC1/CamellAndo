@@ -99,6 +99,9 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private fun resolveAvatarUrl(avatarPath: String?): String? =
+        avatarPath?.takeIf { it.isNotBlank() }?.let { storageRepository.getPublicImageUrl(it) }
+
     private suspend fun getProfileCached(userId: String): Profile? {
         profileCache[userId]?.let { return it }
         val loaded = profileRepository.getProfile(userId).getOrNull()
@@ -546,6 +549,7 @@ class HomeViewModel @Inject constructor(
 
         val profile = profileDeferred.await()
         val nombre = profile?.displayName?.ifBlank { null } ?: "Proveedor"
+        val avatarUrl = resolveAvatarUrl(profile?.avatarPath)
         val profesion = profile?.occupation?.ifBlank { null }
             ?: profile?.bio?.ifBlank { null }
             ?: post.category
@@ -585,6 +589,7 @@ class HomeViewModel @Inject constructor(
             id = post.id,
             providerId = post.providerId,
             nombreProveedor = nombre,
+            avatarUrl = avatarUrl,
             profesion = profesion,
             esVerificado = esVerificado,
             tiempoPublicacion = formatearFecha(post.createdAt),
@@ -644,6 +649,7 @@ class HomeViewModel @Inject constructor(
                 userId = comment.userId,
                 autorNombre = autor,
                 autorInicial = inicial,
+                autorAvatarUrl = resolveAvatarUrl(profile?.avatarPath),
                 contenido = comment.content,
                 parentCommentId = comment.parentCommentId,
                 tiempo = formatearHoraComentario(comment.createdAt),
@@ -841,6 +847,7 @@ class HomeViewModel @Inject constructor(
                                 userId = like.userId,
                                 nombre = nombre,
                                 inicial = inicial,
+                                avatarUrl = resolveAvatarUrl(profile?.avatarPath),
                                 esUsuarioActual = currentUserId != null && like.userId == currentUserId
                             )
                         }

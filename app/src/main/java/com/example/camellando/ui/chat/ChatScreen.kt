@@ -201,12 +201,21 @@ private fun ChatItemCard(
                     .background(Color(0xFFE2E8F0)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = chat.otherUserName.split(" ").mapNotNull { it.firstOrNull() }.joinToString("").take(2),
-                    color = PrimaryBlue,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
+                if (!chat.otherUserAvatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = chat.otherUserAvatarUrl,
+                        contentDescription = "Foto de perfil de ${chat.otherUserName}",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        text = chat.otherUserName.split(" ").mapNotNull { it.firstOrNull() }.joinToString("").take(2),
+                        color = PrimaryBlue,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -325,12 +334,21 @@ private fun ChatDetailView(
                                 .background(Color(0xFFE2E8F0)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = chat.otherUserName.split(" ").mapNotNull { it.firstOrNull() }.joinToString("").take(2),
-                                color = PrimaryBlue,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
+                            if (!chat.otherUserAvatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = chat.otherUserAvatarUrl,
+                                    contentDescription = "Foto de perfil de ${chat.otherUserName}",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Text(
+                                    text = chat.otherUserName.split(" ").mapNotNull { it.firstOrNull() }.joinToString("").take(2),
+                                    color = PrimaryBlue,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {

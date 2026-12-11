@@ -210,231 +210,28 @@ fun ClientProfileScreen(
                 }
             }
 
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = 28.dp,
-                        bottom = 12.dp
-                    ),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .width(5.dp)
-                        .height(18.dp)
-                        .background(
-                            ClientBlue,
-                            RoundedCornerShape(4.dp)
-                        )
-                )
+            Spacer(Modifier.height(12.dp))
 
-                Spacer(Modifier.width(8.dp))
-
-                Text(
-                    "Historial de Contrataciones",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1F2937)
-                )
-
-                Spacer(Modifier.weight(1f))
-
-                Surface(
-                    color = Color(0xFFEEF4FF),
-                    shape = RoundedCornerShape(15.dp)
-                ) {
-                    Text(
-                        "${state.contracts.size} Servicios",
-                        modifier = Modifier.padding(
-                            horizontal = 10.dp,
-                            vertical = 5.dp
-                        ),
-                        fontSize = 11.sp,
-                        color = ClientBlue
-                    )
-                }
-            }
-
-            if (state.contracts.isEmpty()) {
-                Surface(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 24.dp),
-                    color = Color.White,
-                    shape = RoundedCornerShape(20.dp),
-                    shadowElevation = 1.dp
-                ) {
-                    Text(
-                        text = "Aún no tienes contrataciones registradas.",
-                        modifier = Modifier.padding(20.dp),
-                        fontSize = 13.sp,
-                        color = ClientGray
-                    )
-                }
-            } else {
-                state.contracts.forEach { contract ->
-                    val initials = contract.providerName
-                        .split(" ")
-                        .take(2)
-                        .mapNotNull { it.firstOrNull()?.uppercase() }
-                        .joinToString("")
-                        .ifBlank { "P" }
-
-                    Surface(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 16.dp),
-                        color = Color.White,
-                        shape = RoundedCornerShape(20.dp),
-                        shadowElevation = 1.dp
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier
-                                        .size(42.dp)
-                                        .background(
-                                            Color(0xFFF1F5F9),
-                                            CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        initials,
-                                        color = ClientBlue,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-
-                                Spacer(Modifier.width(12.dp))
-
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        "PRESTADOR DE SERVICIO",
-                                        fontSize = 11.sp,
-                                        color = ClientGray,
-                                        letterSpacing = 1.sp
-                                    )
-
-                                    Text(
-                                        contract.providerName,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1F2937)
-                                    )
-
-                                    Text(
-                                        contract.providerProfession,
-                                        fontSize = 11.sp,
-                                        color = ClientGray
-                                    )
-                                }
-
-                                Surface(
-                                    color = Color(0xFFE9FBF3),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        contract.statusLabel,
-                                        modifier = Modifier.padding(
-                                            horizontal = 10.dp,
-                                            vertical = 8.dp
-                                        ),
-                                        color = Color(0xFF16805D),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider(
-                                Modifier.padding(vertical = 14.dp),
-                                color = Color(0xFFF1F5F9)
-                            )
-
-                            Text(
-                                "MONTO ACORDADO: ${contract.priceLabel}",
-                                fontSize = 12.sp,
-                                color = ClientGray,
-                                letterSpacing = 0.5.sp
-                            )
-
-                            if (contract.rating != null || !contract.reviewText.isNullOrBlank()) {
-                                Spacer(Modifier.height(12.dp))
-
-                                Surface(
-                                    color = Color(0xFFF8FAFC),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(Modifier.padding(12.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                "CALIFICACIÓN OTORGADA:",
-                                                fontSize = 12.sp,
-                                                color = ClientGray,
-                                                letterSpacing = .5.sp,
-                                                modifier = Modifier.weight(1f)
-                                            )
-
-                                            if (contract.rating != null) {
-                                                Text(
-                                                    "★ ${contract.rating}.0",
-                                                    fontSize = 11.sp,
-                                                    color = Color(0xFFF4B51C),
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-
-                                        if (!contract.reviewText.isNullOrBlank()) {
-                                            Spacer(Modifier.height(6.dp))
-
-                                            Text(
-                                                "\"${contract.reviewText}\"",
-                                                fontSize = 12.sp,
-                                                color = ClientGray,
-                                                lineHeight = 18.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(Modifier.height(14.dp))
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "Fecha: ${contract.dateLabel}",
-                                    fontSize = 12.sp,
-                                    color = ClientGray,
-                                    modifier = Modifier.weight(1f)
-                                )
-
-                                if (contract.providerId.isNotBlank()) {
-                                    TextButton(
-                                        onClick = { onViewDetail(contract.providerId) },
-                                        contentPadding = PaddingValues(0.dp)
-                                    ) {
-                                        Text(
-                                            "Ver detalle ›",
-                                            color = ClientBlue,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            ContractHistorySection(
+                contracts = state.contracts,
+                onContractClick = viewModel::selectContract
+            )
         }
+    }
+
+    state.selectedContract?.let { contract ->
+        ContractDetailDialog(
+            contract = contract,
+            isOwnProfile = state.isOwnProfile,
+            isUpdating = state.isUpdatingContract,
+            errorMessage = state.contractActionError,
+            onDismiss = viewModel::dismissContractDetail,
+            onFinalize = viewModel::finalizeContract,
+            onCancel = viewModel::cancelContract,
+            onViewCounterpartProfile = { userId ->
+                viewModel.dismissContractDetail()
+                onViewDetail(userId)
+            }
+        )
     }
 }

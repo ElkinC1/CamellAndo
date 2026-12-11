@@ -12,6 +12,7 @@ import com.example.camellando.data.mock.listaOficios
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.model.UserRole
 import com.example.camellando.data.repository.AuthRepository
+import com.example.camellando.data.repository.PortfolioRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.StorageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +28,8 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
+
+const val MAX_PORTFOLIO_PHOTOS = 5
 
 data class EditProfileUiState(
     val isLoading: Boolean = true,
@@ -45,6 +48,14 @@ data class EditProfileUiState(
     val currentAvatarUrl: String? = null,
     val pendingAvatarUri: Uri? = null,
     val removeAvatarRequested: Boolean = false,
+    val isPortfolioLoading: Boolean = false,
+    val isAddingPortfolioItem: Boolean = false,
+    val portfolioTitle: String = "",
+    val portfolioDescription: String = "",
+    val selectedPortfolioPhotos: List<Uri> = emptyList(),
+    val portfolioItems: List<ProviderPortfolioItem> = emptyList(),
+    val portfolioErrorMessage: String? = null,
+    val portfolioSuccessMessage: String? = null,
     val errorMessage: String? = null,
     val saveSucceeded: Boolean = false
 )
@@ -53,6 +64,7 @@ data class EditProfileUiState(
 class EditProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
+    private val portfolioRepository: PortfolioRepository,
     private val storageRepository: StorageRepository,
     private val accountProfileLocalDataSource: AccountProfileLocalDataSource,
     private val contentResolver: ContentResolver
@@ -112,8 +124,14 @@ class EditProfileViewModel @Inject constructor(
                             currentAvatarUrl = avatarUrl,
                             pendingAvatarUri = null,
                             removeAvatarRequested = false,
+                            isPortfolioLoading = profile.role == UserRole.PROVIDER,
+                            portfolioItems = emptyList(),
+                            portfolioErrorMessage = null,
                             errorMessage = null
                         )
+                    }
+                    if (profile.role == UserRole.PROVIDER) {
+                        viewModelScope.launch { loadPortfolioItems(profile.id) }
                     }
                 }
                 .onFailure { err ->
@@ -152,6 +170,184 @@ class EditProfileViewModel @Inject constructor(
 
     fun onRemoveAvatar() {
         updateForm { copy(pendingAvatarUri = null, currentAvatarUrl = null, removeAvatarRequested = true) }
+    }
+
+    fun onPortfolioTitleChanged(value: String) {
+        _uiState.update { it.copy(portfolioTitle = value, portfolioErrorMessage = null, portfolioSuccessMessage = null) }
+    }
+
+    fun onPortfolioDescriptionChanged(value: String) {
+        _uiState.update { it.copy(portfolioDescription = value, portfolioErrorMessage = null, portfolioSuccessMessage = null) }
+    }
+
+    fun onPortfolioPhotosSelected(uris: List<Uri>) {
+        _uiState.update {
+            it.copy(
+                selectedPortfolioPhotos = uris.distinct().take(MAX_PORTFOLIO_PHOTOS),
+                portfolioErrorMessage = null,
+                portfolioSuccessMessage = null
+            )
+        }
+    }
+
+    fun removeSelectedPortfolioPhoto(uri: Uri) {
+        _uiState.update {
+            it.copy(selectedPortfolioPhotos = it.selectedPortfolioPhotos - uri)
+        }
+    }
+
+    fun addPortfolioItem() {
+        val current = _uiState.value
+        val profile = originalProfile
+        if (profile?.role != UserRole.PROVIDER || current.isAddingPortfolioItem) return
+        if (current.portfolioTitle.isBlank()) {
+            _uiState.update { it.copy(portfolioErrorMessage = "Escribe el nombre del trabajo.") }
+            return
+        }
+        if (current.selectedPortfolioPhotos.isEmpty()) {
+            _uiState.update { it.copy(portfolioErrorMessage = "Selecciona al menos una foto del trabajo.") }
+            return
+        }
+        if (current.isPortfolioLoading) return
+
+        _uiState.update {
+            it.copy(
+                isAddingPortfolioItem = true,
+                portfolioErrorMessage = null,
+                portfolioSuccessMessage = null
+            )
+        }
+        viewModelScope.launch {
+            var createdItemId: String? = null
+            val uploadedImagePaths = mutableListOf<String>()
+            try {
+                val portfolio = withContext(Dispatchers.IO) {
+                    portfolioRepository.getPortfolioByProvider(profile.id).getOrThrow()
+                        ?: portfolioRepository.createPortfolio(
+                            providerId = profile.id,
+                            title = "Portafolio de ${profile.displayName}",
+                            description = null
+                        ).getOrThrow()
+                }
+                val existingItems = withContext(Dispatchers.IO) {
+                    portfolioRepository.getItems(portfolio.id).getOrThrow()
+                }
+                val item = withContext(Dispatchers.IO) {
+                    portfolioRepository.createItem(
+                        portfolioId = portfolio.id,
+                        servicePostId = null,
+                        title = current.portfolioTitle.trim(),
+                        description = current.portfolioDescription.trim().ifBlank { null },
+                        position = (existingItems.maxOfOrNull { it.position } ?: -1) + 1
+                    ).getOrThrow()
+                }
+                createdItemId = item.id
+
+                current.selectedPortfolioPhotos.forEachIndexed { index, uri ->
+                    val bytes = withContext(Dispatchers.IO) { compressPortfolioPhoto(uri) }
+                        ?: error("No se pudo procesar una de las fotos seleccionadas.")
+                    val storagePath = "portfolios/${profile.id}/${item.id}/${UUID.randomUUID()}.jpg"
+                    val uploadedPath = withContext(Dispatchers.IO) {
+                        storageRepository.uploadImage(storagePath, bytes, "image/jpeg").getOrThrow()
+                    }
+                    uploadedImagePaths.add(uploadedPath)
+                    withContext(Dispatchers.IO) {
+                        portfolioRepository.addItemImage(item.id, uploadedPath, index).getOrThrow()
+                    }
+                }
+
+                loadPortfolioItems(profile.id)
+                _uiState.update {
+                    it.copy(
+                        isAddingPortfolioItem = false,
+                        portfolioTitle = "",
+                        portfolioDescription = "",
+                        selectedPortfolioPhotos = emptyList(),
+                        portfolioSuccessMessage = "Trabajo agregado al portafolio."
+                    )
+                }
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                val itemCleanupFailed = createdItemId?.let { itemId ->
+                    withContext(Dispatchers.IO) { portfolioRepository.deleteItem(itemId) }.isFailure
+                } ?: false
+                val storageCleanupFailed = uploadedImagePaths.map { path ->
+                    withContext(Dispatchers.IO) { storageRepository.deleteImage(path) }.isFailure
+                }.any { it }
+                val cleanupMessage = if (storageCleanupFailed || itemCleanupFailed) {
+                    " No se pudo limpiar todo el contenido parcial; revisa el portafolio antes de reintentar."
+                } else {
+                    ""
+                }
+                _uiState.update {
+                    it.copy(
+                        isAddingPortfolioItem = false,
+                        portfolioErrorMessage = (error.localizedMessage
+                            ?: "No se pudo agregar el trabajo al portafolio.") + cleanupMessage
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun loadPortfolioItems(providerId: String) {
+        _uiState.update { it.copy(isPortfolioLoading = true, portfolioErrorMessage = null) }
+        val portfolioResult = withContext(Dispatchers.IO) {
+            portfolioRepository.getPortfolioByProvider(providerId)
+        }
+        val portfolio = portfolioResult.getOrElse { error ->
+            _uiState.update {
+                it.copy(
+                    isPortfolioLoading = false,
+                    portfolioErrorMessage = error.localizedMessage ?: "No se pudo cargar el portafolio."
+                )
+            }
+            return
+        }
+        if (portfolio == null) {
+            _uiState.update { it.copy(isPortfolioLoading = false, portfolioItems = emptyList()) }
+            return
+        }
+
+        val itemsResult = withContext(Dispatchers.IO) {
+            portfolioRepository.getItems(portfolio.id)
+        }
+        val items = itemsResult.getOrElse { error ->
+            _uiState.update {
+                it.copy(
+                    isPortfolioLoading = false,
+                    portfolioErrorMessage = error.localizedMessage ?: "No se pudieron cargar los trabajos."
+                )
+            }
+            return
+        }
+
+        var imageLoadError: String? = null
+        val loadedItems = items.sortedBy { it.position }.map { item ->
+            val imagesResult = withContext(Dispatchers.IO) {
+                portfolioRepository.getItemImages(item.id)
+            }
+            val imageUrls = imagesResult.getOrNull()
+                ?.sortedBy { it.position }
+                ?.map { storageRepository.getPublicImageUrl(it.storagePath) }
+                .orEmpty()
+            if (imagesResult.isFailure) {
+                imageLoadError = "Algunas fotos del portafolio no se pudieron cargar."
+            }
+            ProviderPortfolioItem(
+                id = item.id,
+                title = item.title?.ifBlank { null } ?: "Trabajo realizado",
+                description = item.description.orEmpty(),
+                imageUrls = imageUrls
+            )
+        }
+        _uiState.update {
+            it.copy(
+                isPortfolioLoading = false,
+                portfolioItems = loadedItems,
+                portfolioErrorMessage = imageLoadError
+            )
+        }
     }
 
     fun saveProfile() {
@@ -328,6 +524,37 @@ class EditProfileViewModel @Inject constructor(
             scaled.compress(Bitmap.CompressFormat.JPEG, 80, out)
             scaled.recycle()
             out.toByteArray()
+        }
+    }.getOrNull()
+
+    private fun compressPortfolioPhoto(uri: Uri): ByteArray? = runCatching {
+        val raw = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
+        val maxPx = 1280
+        var sample = 1
+        while ((bounds.outWidth / sample) > maxPx * 2 || (bounds.outHeight / sample) > maxPx * 2) {
+            sample *= 2
+        }
+        val decoded = BitmapFactory.decodeByteArray(
+            raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = sample }
+        ) ?: return null
+        val scaled = if (decoded.width > maxPx || decoded.height > maxPx) {
+            val ratio = decoded.width.toFloat() / decoded.height.toFloat()
+            val (width, height) = if (ratio > 1f) {
+                maxPx to (maxPx / ratio).toInt()
+            } else {
+                (maxPx * ratio).toInt() to maxPx
+            }
+            Bitmap.createScaledBitmap(decoded, width.coerceAtLeast(1), height.coerceAtLeast(1), true)
+                .also { if (it != decoded) decoded.recycle() }
+        } else {
+            decoded
+        }
+        ByteArrayOutputStream().use { output ->
+            scaled.compress(Bitmap.CompressFormat.JPEG, 82, output)
+            scaled.recycle()
+            output.toByteArray()
         }
     }.getOrNull()
 
