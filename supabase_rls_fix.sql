@@ -133,7 +133,137 @@ CREATE POLICY "Comment likes viewable by everyone" ON public.comment_likes FOR S
 CREATE POLICY "Users can manage own comment likes" ON public.comment_likes FOR ALL TO authenticated
 USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
--- 5. STORAGE (camellando-images): lectura pública y subida autenticada
+-- 5. PORTFOLIOS: lectura para usuarios autenticados y escritura por el proveedor dueño
+GRANT SELECT ON public.portfolios, public.portfolio_items, public.portfolio_item_images TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.portfolios, public.portfolio_items, public.portfolio_item_images TO authenticated;
+
+ALTER TABLE public.portfolios ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.portfolio_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.portfolio_item_images ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users can view portfolios" ON public.portfolios;
+DROP POLICY IF EXISTS "Providers can insert own portfolios" ON public.portfolios;
+DROP POLICY IF EXISTS "Providers can update own portfolios" ON public.portfolios;
+DROP POLICY IF EXISTS "Providers can delete own portfolios" ON public.portfolios;
+
+CREATE POLICY "Authenticated users can view portfolios"
+ON public.portfolios FOR SELECT TO authenticated
+USING (true);
+
+CREATE POLICY "Providers can insert own portfolios"
+ON public.portfolios FOR INSERT TO authenticated
+WITH CHECK (auth.uid() = provider_id);
+
+CREATE POLICY "Providers can update own portfolios"
+ON public.portfolios FOR UPDATE TO authenticated
+USING (auth.uid() = provider_id)
+WITH CHECK (auth.uid() = provider_id);
+
+CREATE POLICY "Providers can delete own portfolios"
+ON public.portfolios FOR DELETE TO authenticated
+USING (auth.uid() = provider_id);
+
+DROP POLICY IF EXISTS "Authenticated users can view portfolio items" ON public.portfolio_items;
+DROP POLICY IF EXISTS "Providers can insert own portfolio items" ON public.portfolio_items;
+DROP POLICY IF EXISTS "Providers can update own portfolio items" ON public.portfolio_items;
+DROP POLICY IF EXISTS "Providers can delete own portfolio items" ON public.portfolio_items;
+
+CREATE POLICY "Authenticated users can view portfolio items"
+ON public.portfolio_items FOR SELECT TO authenticated
+USING (true);
+
+CREATE POLICY "Providers can insert own portfolio items"
+ON public.portfolio_items FOR INSERT TO authenticated
+WITH CHECK (
+    EXISTS (
+        SELECT 1 FROM public.portfolios p
+        WHERE p.id = portfolio_items.portfolio_id
+          AND p.provider_id = auth.uid()
+    )
+);
+
+CREATE POLICY "Providers can update own portfolio items"
+ON public.portfolio_items FOR UPDATE TO authenticated
+USING (
+    EXISTS (
+        SELECT 1 FROM public.portfolios p
+        WHERE p.id = portfolio_items.portfolio_id
+          AND p.provider_id = auth.uid()
+    )
+)
+WITH CHECK (
+    EXISTS (
+        SELECT 1 FROM public.portfolios p
+        WHERE p.id = portfolio_items.portfolio_id
+          AND p.provider_id = auth.uid()
+    )
+);
+
+CREATE POLICY "Providers can delete own portfolio items"
+ON public.portfolio_items FOR DELETE TO authenticated
+USING (
+    EXISTS (
+        SELECT 1 FROM public.portfolios p
+        WHERE p.id = portfolio_items.portfolio_id
+          AND p.provider_id = auth.uid()
+    )
+);
+
+DROP POLICY IF EXISTS "Authenticated users can view portfolio item images" ON public.portfolio_item_images;
+DROP POLICY IF EXISTS "Providers can insert own portfolio item images" ON public.portfolio_item_images;
+DROP POLICY IF EXISTS "Providers can update own portfolio item images" ON public.portfolio_item_images;
+DROP POLICY IF EXISTS "Providers can delete own portfolio item images" ON public.portfolio_item_images;
+
+CREATE POLICY "Authenticated users can view portfolio item images"
+ON public.portfolio_item_images FOR SELECT TO authenticated
+USING (true);
+
+CREATE POLICY "Providers can insert own portfolio item images"
+ON public.portfolio_item_images FOR INSERT TO authenticated
+WITH CHECK (
+    EXISTS (
+        SELECT 1
+        FROM public.portfolio_items pi
+        JOIN public.portfolios p ON p.id = pi.portfolio_id
+        WHERE pi.id = portfolio_item_images.portfolio_item_id
+          AND p.provider_id = auth.uid()
+    )
+);
+
+CREATE POLICY "Providers can update own portfolio item images"
+ON public.portfolio_item_images FOR UPDATE TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.portfolio_items pi
+        JOIN public.portfolios p ON p.id = pi.portfolio_id
+        WHERE pi.id = portfolio_item_images.portfolio_item_id
+          AND p.provider_id = auth.uid()
+    )
+)
+WITH CHECK (
+    EXISTS (
+        SELECT 1
+        FROM public.portfolio_items pi
+        JOIN public.portfolios p ON p.id = pi.portfolio_id
+        WHERE pi.id = portfolio_item_images.portfolio_item_id
+          AND p.provider_id = auth.uid()
+    )
+);
+
+CREATE POLICY "Providers can delete own portfolio item images"
+ON public.portfolio_item_images FOR DELETE TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.portfolio_items pi
+        JOIN public.portfolios p ON p.id = pi.portfolio_id
+        WHERE pi.id = portfolio_item_images.portfolio_item_id
+          AND p.provider_id = auth.uid()
+    )
+);
+
+-- 6. STORAGE (camellando-images): lectura pública y subida autenticada
 DROP POLICY IF EXISTS "Public read camellando-images" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated upload camellando-images" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated delete camellando-images" ON storage.objects;
@@ -153,7 +283,7 @@ ON storage.objects FOR DELETE
 TO authenticated
 USING (bucket_id = 'camellando-images');
 
--- 6. OFFERS: negociación entre cliente y prestador
+-- 7. OFFERS: negociación entre cliente y prestador
 GRANT SELECT, INSERT, UPDATE ON public.offers TO authenticated;
 ALTER TABLE public.offers ENABLE ROW LEVEL SECURITY;
 
@@ -182,7 +312,7 @@ ON public.offers FOR UPDATE TO authenticated
 USING (auth.uid() = client_id OR auth.uid() = provider_id)
 WITH CHECK (auth.uid() = client_id OR auth.uid() = provider_id);
 
--- 7. SERVICE_CONTRACTS: contratos generados al aceptar una oferta
+-- 8. SERVICE_CONTRACTS: contratos generados al aceptar una oferta
 GRANT SELECT, INSERT, UPDATE ON public.service_contracts TO authenticated;
 ALTER TABLE public.service_contracts ENABLE ROW LEVEL SECURITY;
 
@@ -211,7 +341,7 @@ ON public.service_contracts FOR UPDATE TO authenticated
 USING (auth.uid() = client_id OR auth.uid() = provider_id)
 WITH CHECK (auth.uid() = client_id OR auth.uid() = provider_id);
 
--- 8. NOTIFICATIONS: notificaciones de ofertas, contraofertas y comentarios
+-- 9. NOTIFICATIONS: notificaciones de ofertas, contraofertas y comentarios
 GRANT SELECT, INSERT, UPDATE ON public.notifications TO authenticated;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
