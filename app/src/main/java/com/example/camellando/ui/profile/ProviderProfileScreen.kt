@@ -272,7 +272,10 @@ private fun ProviderHeader(
                 onSignOut = onSignOut,
                 isSigningOut = isSigningOut,
                 errorMessage = signOutError,
-                modifier = Modifier.align(Alignment.TopEnd),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 4.dp, end = 8.dp),
                 onEditProfile = onEditProfile,
                 onPrivacySecurity = onPrivacySecurity
             )
