@@ -1,6 +1,7 @@
 package com.example.camellando.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -79,6 +80,12 @@ fun ProviderDetailScreen(
                     PortfolioExperience(profile = profile)
                     Spacer(Modifier.height(18.dp))
                 }
+
+                PortfolioWorkGallery(
+                    items = uiState.portfolioItems,
+                    errorMessage = uiState.portfolioErrorMessage
+                )
+                Spacer(Modifier.height(18.dp))
 
                 PortfolioProjects(
                     posts = uiState.posts,
@@ -283,6 +290,106 @@ private fun ExperienceTag(text: String) {
             fontSize = 10.sp,
             color = PortfolioText
         )
+    }
+}
+
+@Composable
+private fun PortfolioWorkGallery(
+    items: List<ProviderPortfolioItem>,
+    errorMessage: String?
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "Trabajos del portafolio",
+            modifier = Modifier.padding(horizontal = 18.dp),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = PortfolioText
+        )
+        Spacer(Modifier.height(10.dp))
+
+        if (items.isEmpty()) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Text(
+                    text = errorMessage ?: "Aún no hay trabajos agregados al portafolio.",
+                    modifier = Modifier.padding(16.dp),
+                    fontSize = 13.sp,
+                    color = if (errorMessage == null) PortfolioMuted else Color(0xFFB91C1C)
+                )
+            }
+        } else {
+            items.forEach { item ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = item.title,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PortfolioText
+                        )
+                        if (item.description.isNotBlank()) {
+                            Text(
+                                text = item.description,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                color = PortfolioMuted
+                            )
+                        }
+                        if (item.imageUrls.isEmpty()) {
+                            Text(
+                                text = "Este trabajo todavía no tiene fotos.",
+                                fontSize = 12.sp,
+                                color = PortfolioMuted
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                item.imageUrls.forEach { imageUrl ->
+                                    AsyncImage(
+                                        model = imageUrl,
+                                        contentDescription = "Foto de ${item.title}",
+                                        modifier = Modifier
+                                            .size(width = 210.dp, height = 150.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFFE5E7EB)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    fontSize = 12.sp,
+                    color = Color(0xFFB91C1C)
+                )
+            }
+        }
     }
 }
 
