@@ -8,8 +8,14 @@ import com.example.camellando.data.model.mapper.toDomain
 import com.example.camellando.data.repository.ServiceContractRepository
 import com.example.camellando.data.repository.repositorySafeCall
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
-import java.time.Instant
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 
 class SupabaseServiceContractRepository @Inject constructor(
@@ -56,30 +62,49 @@ class SupabaseServiceContractRepository @Inject constructor(
             .toDomain()
     }
 
-    override suspend fun updateContractStatus(
+    override suspend fun requestContractResolution(
         contractId: String,
-        status: ServiceContractStatus
-    ): Result<Unit> = repositorySafeCall {
-        val now = Instant.now().toString()
-        supabase.from("service_contracts").update({
-            set("status", status.name)
-            when (status) {
-                ServiceContractStatus.COMPLETED -> {
-                    set("completed_at", now)
-                    setToNull("cancelled_at")
-                }
-                ServiceContractStatus.CANCELLED -> {
-                    setToNull("completed_at")
-                    set("cancelled_at", now)
-                }
-                ServiceContractStatus.IN_PROGRESS -> {
-                    setToNull("completed_at")
-                    setToNull("cancelled_at")
-                }
-            }
-        }) {
-            filter { eq("id", contractId) }
+        clientId: String,
+        requestType: String,
+        rating: Int?,
+        review: String?
+    ): Result<ServiceContract> = repositorySafeCall {
+        require(supabase.auth.currentUserOrNull()?.id == clientId) {
+            "La sesión autenticada no coincide con el contratador."
         }
-        Unit
+        require(requestType == "COMPLETION" || requestType == "CANCELLATION") {
+            "El tipo de solicitud no es válido."
+        }
+        supabase.postgrest.rpc(
+            "request_contract_resolution",
+            buildJsonObject {
+                put("p_contract_id", contractId)
+                put("p_resolution_type", requestType)
+                put("p_rating", rating?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("p_review", review?.let { JsonPrimitive(it) } ?: JsonNull)
+            }
+        ).decodeSingle<ServiceContractDto>().toDomain()
+    }
+
+    override suspend fun respondToContractResolution(
+        contractId: String,
+        providerId: String,
+        accepted: Boolean,
+        responseReason: String?
+    ): Result<ServiceContract> = repositorySafeCall {
+        require(supabase.auth.currentUserOrNull()?.id == providerId) {
+            "La sesión autenticada no coincide con el prestador."
+        }
+        if (!accepted) require(!responseReason.isNullOrBlank()) {
+            "Indica el motivo para declinar la solicitud."
+        }
+        supabase.postgrest.rpc(
+            "respond_to_contract_resolution",
+            buildJsonObject {
+                put("p_contract_id", contractId)
+                put("p_accepted", accepted)
+                put("p_response_reason", responseReason?.trim()?.let { JsonPrimitive(it) } ?: JsonNull)
+            }
+        ).decodeSingle<ServiceContractDto>().toDomain()
     }
 }

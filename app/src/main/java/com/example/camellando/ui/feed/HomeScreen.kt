@@ -71,6 +71,9 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.example.camellando.ui.components.BottomNavigationBar
 import com.example.camellando.ui.components.FullscreenPhotoViewerDialog
+import com.example.camellando.ui.components.FullscreenMediaViewerDialog
+import com.example.camellando.ui.components.MediaThumbnail
+import com.example.camellando.ui.components.inferMediaMimeType
 import com.example.camellando.ui.navigation.Screen
 import com.example.camellando.R
 
@@ -677,11 +680,16 @@ private fun HomeContent(
 
         val activeViewer = photoViewerState
         if (activeViewer != null && activeViewer.first.isNotEmpty()) {
-            FullscreenPhotoViewerDialog(
-                photos = activeViewer.first,
-                initialIndex = activeViewer.second,
-                onDismiss = { photoViewerState = null }
-            )
+            val selectedUrl = activeViewer.first.getOrNull(activeViewer.second) as? String
+            if (selectedUrl != null && inferMediaMimeType(selectedUrl).startsWith("video/")) {
+                FullscreenMediaViewerDialog(selectedUrl, null) { photoViewerState = null }
+            } else {
+                FullscreenPhotoViewerDialog(
+                    photos = activeViewer.first,
+                    initialIndex = activeViewer.second,
+                    onDismiss = { photoViewerState = null }
+                )
+            }
         }
 
         if (uiState.mostrarAlertaCreada) {
@@ -969,11 +977,10 @@ private fun TarjetaServicioFeed(
                             state = pagerState,
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
-                            AsyncImage(
-                                model = servicio.imagenesUrls[page],
-                                contentDescription = "Imagen del trabajo ${page + 1}",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
+                            MediaThumbnail(
+                                url = servicio.imagenesUrls[page],
+                                contentDescription = "Imagen o video del trabajo ${page + 1}",
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
 

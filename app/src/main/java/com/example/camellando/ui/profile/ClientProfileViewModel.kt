@@ -8,7 +8,6 @@ import com.example.camellando.data.model.Profile
 import com.example.camellando.data.model.ServiceContractStatus
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.ContractReviewRepository
-import com.example.camellando.data.repository.NotificationRepository
 import com.example.camellando.data.repository.OfferRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.ServiceContractRepository
@@ -47,7 +46,6 @@ class ClientProfileViewModel @Inject constructor(
     private val servicePostRepository: ServicePostRepository,
     private val offerRepository: OfferRepository,
     private val contractReviewRepository: ContractReviewRepository,
-    private val notificationRepository: NotificationRepository,
     private val storageRepository: StorageRepository,
     private val accountProfileLocalDataSource: AccountProfileLocalDataSource
 ) : ViewModel() {
@@ -186,7 +184,7 @@ class ClientProfileViewModel @Inject constructor(
         val state = _uiState.value
         val contract = state.selectedContract ?: return
         val currentProfile = state.profile ?: return
-        if (!state.isOwnProfile || state.isUpdatingContract) return
+        if (!state.isOwnProfile || !contract.isCurrentUserClient || state.isUpdatingContract) return
 
         _uiState.update { it.copy(isUpdatingContract = true, contractActionError = null) }
         viewModelScope.launch {
@@ -194,13 +192,10 @@ class ClientProfileViewModel @Inject constructor(
                 updateContractHistoryStatus(
                     contract = contract,
                     currentUserId = currentProfile.id,
-                    currentUserName = currentProfile.displayName,
                     newStatus = newStatus,
                     rating = rating,
                     reviewText = reviewText,
-                    serviceContractRepository = serviceContractRepository,
-                    contractReviewRepository = contractReviewRepository,
-                    notificationRepository = notificationRepository
+                    serviceContractRepository = serviceContractRepository
                 )
             }
             res

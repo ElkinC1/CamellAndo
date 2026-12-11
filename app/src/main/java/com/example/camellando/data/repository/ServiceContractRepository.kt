@@ -1,7 +1,6 @@
 package com.example.camellando.data.repository
 
 import com.example.camellando.data.model.ServiceContract
-import com.example.camellando.data.model.ServiceContractStatus
 
 interface ServiceContractRepository {
     suspend fun getContractsForUser(userId: String): Result<List<ServiceContract>>
@@ -13,8 +12,18 @@ interface ServiceContractRepository {
         servicePostId: String? = null,
         acceptedOfferId: String? = null
     ): Result<ServiceContract>
-    suspend fun updateContractStatus(
+    suspend fun requestContractResolution(
         contractId: String,
-        status: ServiceContractStatus
-    ): Result<Unit>
+        clientId: String,
+        requestType: String,
+        rating: Int? = null,
+        review: String? = null
+    ): Result<ServiceContract>
+
+    suspend fun respondToContractResolution(
+        contractId: String,
+        providerId: String,
+        accepted: Boolean,
+        responseReason: String? = null
+    ): Result<ServiceContract>
 }

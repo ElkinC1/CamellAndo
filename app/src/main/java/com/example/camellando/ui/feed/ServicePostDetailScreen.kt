@@ -1,6 +1,7 @@
 package com.example.camellando.ui.feed
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.camellando.ui.components.FullscreenMediaViewerDialog
+import com.example.camellando.ui.components.MediaThumbnail
 
 private val PostDetailBlue = Color(0xFF9A6700)
 private val PostDetailMuted = Color(0xFF64748B)
@@ -56,6 +62,7 @@ fun ServicePostDetailScreen(
     onCotizar: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var mediaInViewer by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -124,13 +131,13 @@ fun ServicePostDetailScreen(
                                 )
                                 else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     items(state.imageUrls) { imageUrl ->
-                                        AsyncImage(
-                                            model = imageUrl,
-                                            contentDescription = "Foto de la publicación",
+                                        MediaThumbnail(
+                                            url = imageUrl,
+                                            contentDescription = "Foto o video de la publicación",
                                             modifier = Modifier
                                                 .size(width = 300.dp, height = 220.dp)
                                                 .clip(RoundedCornerShape(18.dp)),
-                                            contentScale = ContentScale.Crop
+                                            onClick = { mediaInViewer = imageUrl }
                                         )
                                     }
                                 }
@@ -211,7 +218,9 @@ fun ServicePostDetailScreen(
                                             AsyncImage(
                                                 model = state.providerAvatarUrl,
                                                 contentDescription = "Foto de perfil de ${provider?.displayName ?: "Prestador"}",
-                                                modifier = Modifier.fillMaxSize(),
+                                                modifier = Modifier.fillMaxSize().clickable {
+                                                    mediaInViewer = state.providerAvatarUrl
+                                                },
                                                 contentScale = ContentScale.Crop
                                             )
                                         } else {
@@ -276,5 +285,8 @@ fun ServicePostDetailScreen(
                 }
             }
         }
+    }
+    mediaInViewer?.let { url ->
+        FullscreenMediaViewerDialog(url, null) { mediaInViewer = null }
     }
 }

@@ -6,6 +6,8 @@ import com.example.camellando.data.model.AuthSessionState
 import com.example.camellando.data.model.Notification
 import com.example.camellando.data.model.Offer
 import com.example.camellando.data.model.OfferStatus
+import com.example.camellando.data.model.ServiceContract
+import com.example.camellando.data.repository.ServiceContractRepository
 import com.example.camellando.data.repository.AuthRepository
 import com.example.camellando.data.repository.NotificationRepository
 import com.example.camellando.data.repository.OfferRepository
@@ -37,7 +39,8 @@ data class NotificationItemUi(
     val isRead: Boolean,
     val timeLabel: String,
     val createdAt: String,
-    val isSynthetic: Boolean = false
+    val isSynthetic: Boolean = false,
+    val isPendingContractRequest: Boolean = false
 )
 
 data class NotificationsUiState(
@@ -70,7 +73,8 @@ class NotificationsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val notificationRepository: NotificationRepository,
     private val offerRepository: OfferRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    private val serviceContractRepository: ServiceContractRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NotificationsUiState())
@@ -80,6 +84,8 @@ class NotificationsViewModel @Inject constructor(
     private var observeJob: Job? = null
     private var cachedRemoteNotifications: List<Notification> = emptyList()
     private var cachedFallbackItems: List<NotificationItemUi> = emptyList()
+    private var cachedContracts: List<ServiceContract> = emptyList()
+    private var respondingContractId: String? = null
     private val readSyntheticIds = mutableSetOf<String>()
 
     init {
@@ -119,6 +125,13 @@ class NotificationsViewModel @Inject constructor(
                 .collect { remote ->
                     cachedRemoteNotifications = remote
                     rebuildMergedNotifications()
+                    viewModelScope.launch(Dispatchers.IO) {
+                        val contracts = serviceContractRepository.getContractsForUser(userId).getOrDefault(emptyList())
+                        withContext(Dispatchers.Main) {
+                            cachedContracts = contracts
+                            rebuildMergedNotifications()
+                        }
+                    }
                 }
         }
     }
@@ -133,12 +146,14 @@ class NotificationsViewModel @Inject constructor(
                 coroutineScope {
                     val notifDeferred = async { notificationRepository.getForUser(uid) }
                     val pendingFallbacksDeferred = async { loadPendingOfferFallbacks(uid) }
-                    notifDeferred.await() to pendingFallbacksDeferred.await()
+                    val contractsDeferred = async { serviceContractRepository.getContractsForUser(uid) }
+                    Triple(notifDeferred.await(), pendingFallbacksDeferred.await(), contractsDeferred.await())
                 }
             }
 
-            val (notifRes, fallbacks) = loadResult
+            val (notifRes, fallbacks, contractsResult) = loadResult
             cachedFallbackItems = fallbacks
+            cachedContracts = contractsResult.getOrDefault(emptyList())
             notifRes
                 .onSuccess { remote ->
                     cachedRemoteNotifications = remote
@@ -199,6 +214,38 @@ class NotificationsViewModel @Inject constructor(
         }
     }
 
+    fun respondToContractRequest(item: NotificationItemUi, accepted: Boolean, reason: String? = null) {
+        val uid = currentUserId ?: return
+        val contractId = item.relatedId ?: return
+        if (!item.isPendingContractRequest || respondingContractId != null) return
+        if (!accepted && reason.isNullOrBlank()) return
+
+        respondingContractId = contractId
+        _uiState.update { it.copy(errorMessage = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                serviceContractRepository.respondToContractResolution(
+                    contractId = contractId,
+                    providerId = uid,
+                    accepted = accepted,
+                    responseReason = reason
+                )
+            }
+            respondingContractId = null
+            if (result.isSuccess) {
+                withContext(Dispatchers.IO) {
+                    notificationRepository.markAsRead(item.id, uid)
+                }
+            }
+            result.onFailure { error ->
+                _uiState.update {
+                    it.copy(errorMessage = error.localizedMessage ?: "No se pudo responder la solicitud.")
+                }
+            }
+            refresh()
+        }
+    }
+
     private fun rebuildMergedNotifications() {
         val remoteMapped = cachedRemoteNotifications
             .distinctBy { n ->
@@ -220,7 +267,13 @@ class NotificationsViewModel @Inject constructor(
                     isRead = n.isRead,
                     timeLabel = formatRelativeTime(n.createdAt),
                     createdAt = n.createdAt,
-                    isSynthetic = false
+                    isSynthetic = false,
+                    isPendingContractRequest = n.relatedType.equals("CONTRACT", ignoreCase = true) &&
+                        n.type in setOf("CONTRACT_COMPLETION_REQUESTED", "CONTRACT_CANCELLATION_REQUESTED") &&
+                        cachedContracts.any { contract ->
+                            contract.id == n.relatedId && contract.resolutionRequestStatus == "PENDING" &&
+                                contract.providerId == currentUserId
+                        }
                 )
             }
 

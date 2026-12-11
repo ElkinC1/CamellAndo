@@ -20,6 +20,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,6 +47,8 @@ fun NotificationsScreen(
     onOpenPostComments: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var requestToDecline by remember { mutableStateOf<NotificationItemUi?>(null) }
+    var declineReason by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -189,6 +194,11 @@ fun NotificationsScreen(
                         items(state.filteredNotifications, key = { it.id }) { item ->
                             NotificationCard(
                                 item = item,
+                                onAcceptContractRequest = { viewModel.respondToContractRequest(item, accepted = true) },
+                                onDeclineContractRequest = {
+                                    declineReason = ""
+                                    requestToDecline = item
+                                },
                                 onClick = {
                                     viewModel.markAsRead(item)
                                     val relatedId = item.relatedId
@@ -211,11 +221,45 @@ fun NotificationsScreen(
             }
         }
     }
+
+    requestToDecline?.let { item ->
+        AlertDialog(
+            onDismissRequest = { requestToDecline = null },
+            title = { Text("Declinar solicitud") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Indica al contratador por qué no aceptas la solicitud.")
+                    OutlinedTextField(
+                        value = declineReason,
+                        onValueChange = { declineReason = it },
+                        label = { Text("Motivo") },
+                        minLines = 3,
+                        maxLines = 5,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = declineReason.isNotBlank(),
+                    onClick = {
+                        viewModel.respondToContractRequest(item, accepted = false, reason = declineReason.trim())
+                        requestToDecline = null
+                    }
+                ) { Text("Enviar motivo") }
+            },
+            dismissButton = {
+                TextButton(onClick = { requestToDecline = null }) { Text("Volver") }
+            }
+        )
+    }
 }
 
 @Composable
 private fun NotificationCard(
     item: NotificationItemUi,
+    onAcceptContractRequest: () -> Unit,
+    onDeclineContractRequest: () -> Unit,
     onClick: () -> Unit
 ) {
     val (icon, iconTint, iconBg) = notificationVisuals(item.type)
@@ -285,6 +329,18 @@ private fun NotificationCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (item.isPendingContractRequest) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Solicitud pendiente: indica si aceptas o declinas.",
+                        fontSize = 12.sp,
+                        color = NotifBlue
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onAcceptContractRequest) { Text("Aceptar") }
+                        OutlinedButton(onClick = onDeclineContractRequest) { Text("Declinar") }
+                    }
+                }
             }
 
             if (!item.isRead) {
@@ -301,6 +357,12 @@ private fun NotificationCard(
 }
 
 private fun notificationVisuals(type: String): Triple<ImageVector, Color, Color> = when (type.uppercase()) {
+    "CONTRACT_COMPLETION_REQUESTED", "CONTRACT_CANCELLATION_REQUESTED" ->
+        Triple(Icons.Outlined.SyncAlt, Color(0xFF9A6700), Color(0xFFFFF4D6))
+    "CONTRACT_COMPLETION_ACCEPTED", "CONTRACT_CANCELLATION_ACCEPTED" ->
+        Triple(Icons.Outlined.CheckCircle, Color(0xFF059669), Color(0xFFECFDF5))
+    "CONTRACT_REQUEST_DECLINED" ->
+        Triple(Icons.Outlined.Close, Color(0xFFDC2626), Color(0xFFFEF2F2))
     "OFFER_RECEIVED" -> Triple(Icons.Outlined.LocalOffer, Color(0xFF9A6700), Color(0xFFFFF4D6))
     "COUNTER_OFFER_RECEIVED" -> Triple(Icons.Outlined.SyncAlt, Color(0xFF9A6700), Color(0xFFFFF4D6))
     "OFFER_ACCEPTED" -> Triple(Icons.Outlined.CheckCircle, Color(0xFF059669), Color(0xFFECFDF5))

@@ -1,6 +1,7 @@
 package com.example.camellando.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -11,6 +12,10 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,9 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.camellando.ui.components.FullscreenMediaViewerDialog
 
 private val ClientBlue = Color(0xFF9A6700)
 private val ClientGray = Color(0xFF64748B)
@@ -40,6 +45,7 @@ fun ClientProfileScreen(
     onPrivacySecurity: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var avatarInViewer by remember { mutableStateOf<String?>(null) }
     val profile = state.profile
     val initials = profile?.displayName.orEmpty().split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("")
     Column(
@@ -101,7 +107,8 @@ fun ClientProfileScreen(
                         contentDescription = "Foto de perfil",
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(CircleShape),
+                            .clip(CircleShape)
+                            .clickable { avatarInViewer = state.avatarUrl },
                         contentScale = ContentScale.Crop
                     )
                 } else {
@@ -234,5 +241,8 @@ fun ClientProfileScreen(
                 onViewDetail(userId)
             }
         )
+    }
+    avatarInViewer?.let { url ->
+        FullscreenMediaViewerDialog(url, "image/*") { avatarInViewer = null }
     }
 }

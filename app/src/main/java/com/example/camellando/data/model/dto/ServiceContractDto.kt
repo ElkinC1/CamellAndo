@@ -32,5 +32,26 @@ data class ServiceContractDto(
     val completedAt: String? = null,
 
     @SerialName("cancelled_at")
-    val cancelledAt: String? = null
+    val cancelledAt: String? = null,
+
+    @SerialName("resolution_request_type")
+    val resolutionRequestType: String? = null,
+
+    @SerialName("resolution_request_status")
+    val resolutionRequestStatus: String? = null,
+
+    @SerialName("resolution_response_reason")
+    val resolutionResponseReason: String? = null,
+
+    @SerialName("resolution_rating")
+    val resolutionRating: Int? = null,
+
+    @SerialName("resolution_review")
+    val resolutionReview: String? = null,
+
+    @SerialName("resolution_requested_at")
+    val resolutionRequestedAt: String? = null,
+
+    @SerialName("resolution_responded_at")
+    val resolutionRespondedAt: String? = null
 )

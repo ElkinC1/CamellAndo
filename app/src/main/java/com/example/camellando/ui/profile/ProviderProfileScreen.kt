@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.camellando.ui.components.FullscreenMediaViewerDialog
+import com.example.camellando.ui.components.MediaThumbnail
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 
@@ -244,6 +250,7 @@ private fun ProviderHeader(
     onEditProfile: () -> Unit,
     onPrivacySecurity: () -> Unit
 ) {
+    var avatarInViewer by remember { mutableStateOf<String?>(null) }
     val priceRange = if (profile.minPrice != null && profile.maxPrice != null) {
         "\$${profile.minPrice} - \$${profile.maxPrice}"
     } else {
@@ -319,7 +326,8 @@ private fun ProviderHeader(
                         contentDescription = "Foto de perfil",
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(CircleShape),
+                            .clip(CircleShape)
+                            .clickable { avatarInViewer = avatarUrl },
                         contentScale = ContentScale.Crop
                     )
                 } else {
@@ -454,6 +462,9 @@ private fun ProviderHeader(
             }
         }
     }
+    avatarInViewer?.let { url ->
+        FullscreenMediaViewerDialog(url, "image/*") { avatarInViewer = null }
+    }
 }
 
 
@@ -551,19 +562,20 @@ private fun PortfolioImage(
     item: ProviderPortfolioItem,
     imageUrl: String?
 ) {
+    var mediaInViewer by remember { mutableStateOf<String?>(null) }
     Column(
         modifier = Modifier.width(155.dp)
     ) {
         if (imageUrl != null) {
-            AsyncImage(
-                model = imageUrl,
+            MediaThumbnail(
+                url = imageUrl,
                 contentDescription = item.title,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(105.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFFE5E7EB)),
-                contentScale = ContentScale.Crop
+                onClick = { mediaInViewer = imageUrl }
             )
         } else {
             Box(
@@ -594,6 +606,9 @@ private fun PortfolioImage(
                 maxLines = 2
             )
         }
+    }
+    mediaInViewer?.let { url ->
+        FullscreenMediaViewerDialog(url, null) { mediaInViewer = null }
     }
 }
 
@@ -760,6 +775,7 @@ private fun ProviderPostCard(
     providerName: String,
     post: ProviderPostItem
 ) {
+    var mediaInViewer by remember { mutableStateOf<String?>(null) }
     androidx.compose.material3.Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -860,20 +876,23 @@ private fun ProviderPostCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     post.imageUrls.forEachIndexed { index, url ->
-                        AsyncImage(
-                            model = url,
-                            contentDescription = "Imagen ${index + 1} de la publicación",
+                        MediaThumbnail(
+                            url = url,
+                            contentDescription = "Imagen o video ${index + 1} de la publicación",
                             modifier = Modifier
                                 .width(230.dp)
                                 .height(170.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(Color(0xFFE5E7EB)),
-                            contentScale = ContentScale.Crop
+                            onClick = { mediaInViewer = url }
                         )
                     }
                 }
             }
         }
+    }
+    mediaInViewer?.let { url ->
+        FullscreenMediaViewerDialog(url, null) { mediaInViewer = null }
     }
 }
 

@@ -13,20 +13,23 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.example.camellando.data.model.AccountStatus
 import com.example.camellando.data.model.Profile
 import com.example.camellando.data.model.UserRole
+import com.example.camellando.ui.components.FullscreenMediaViewerDialog
+import com.example.camellando.ui.components.MediaThumbnail
 
 private val PortfolioBackground = Color(0xFFF3F4F6)
 private val PortfolioBlue = Color(0xFF9A6700)
@@ -298,6 +301,7 @@ private fun PortfolioWorkGallery(
     items: List<ProviderPortfolioItem>,
     errorMessage: String?
 ) {
+    var mediaInViewer by remember { mutableStateOf<String?>(null) }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "Trabajos del portafolio",
@@ -365,14 +369,14 @@ private fun PortfolioWorkGallery(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 item.imageUrls.forEach { imageUrl ->
-                                    AsyncImage(
-                                        model = imageUrl,
-                                        contentDescription = "Foto de ${item.title}",
+                                    MediaThumbnail(
+                                        url = imageUrl,
+                                        contentDescription = "Foto o video de ${item.title}",
                                         modifier = Modifier
                                             .size(width = 210.dp, height = 150.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(Color(0xFFE5E7EB)),
-                                        contentScale = ContentScale.Crop
+                                        onClick = { mediaInViewer = imageUrl }
                                     )
                                 }
                             }
@@ -390,6 +394,9 @@ private fun PortfolioWorkGallery(
                 )
             }
         }
+    }
+    mediaInViewer?.let { url ->
+        FullscreenMediaViewerDialog(url, null) { mediaInViewer = null }
     }
 }
 
@@ -445,6 +452,7 @@ private fun ProjectCard(
     post: ProviderPostItem,
     review: ProviderReviewItem?
 ) {
+    var mediaInViewer by remember { mutableStateOf<String?>(null) }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -455,15 +463,15 @@ private fun ProjectCard(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             if (!post.imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = post.imageUrl,
+                MediaThumbnail(
+                    url = post.imageUrl,
                     contentDescription = post.title,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(175.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFFE5E7EB)),
-                    contentScale = ContentScale.Crop
+                    onClick = { mediaInViewer = post.imageUrl }
                 )
                 Spacer(Modifier.height(10.dp))
             }
@@ -530,5 +538,8 @@ private fun ProjectCard(
                 )
             }
         }
+    }
+    mediaInViewer?.let { url ->
+        FullscreenMediaViewerDialog(url, null) { mediaInViewer = null }
     }
 }

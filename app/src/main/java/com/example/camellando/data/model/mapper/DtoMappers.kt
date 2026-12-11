@@ -192,7 +192,14 @@ fun ServiceContractDto.toDomain(): ServiceContract =
         status = ServiceContractStatus.valueOf(status),
         createdAt = createdAt,
         completedAt = completedAt,
-        cancelledAt = cancelledAt
+        cancelledAt = cancelledAt,
+        resolutionRequestType = resolutionRequestType,
+        resolutionRequestStatus = resolutionRequestStatus,
+        resolutionResponseReason = resolutionResponseReason,
+        resolutionRating = resolutionRating,
+        resolutionReview = resolutionReview,
+        resolutionRequestedAt = resolutionRequestedAt,
+        resolutionRespondedAt = resolutionRespondedAt
     )
 
 fun ContractReviewDto.toDomain(): ContractReview =

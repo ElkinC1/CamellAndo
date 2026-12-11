@@ -11,5 +11,12 @@ data class ServiceContract(
     val status: ServiceContractStatus,
     val createdAt: String,
     val completedAt: String?,
-    val cancelledAt: String?
+    val cancelledAt: String?,
+    val resolutionRequestType: String? = null,
+    val resolutionRequestStatus: String? = null,
+    val resolutionResponseReason: String? = null,
+    val resolutionRating: Int? = null,
+    val resolutionReview: String? = null,
+    val resolutionRequestedAt: String? = null,
+    val resolutionRespondedAt: String? = null
 )

@@ -39,6 +39,7 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.delay
 import com.example.camellando.ui.components.BottomNavigationBar
 import com.example.camellando.ui.navigation.Screen
+import com.example.camellando.ui.components.FullscreenMediaViewerDialog
 import coil.compose.AsyncImage
 
 private val PrimaryBlue = Color(0xFF9A6700)
@@ -61,6 +62,7 @@ fun ChatScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val activeChat = uiState.chats.find { it.id == uiState.selectedChatId }
+    var mediaInViewer by remember { mutableStateOf<Pair<String, String?>?>(null) }
 
     if (activeChat != null) {
         // Conversation Detail View
@@ -81,16 +83,23 @@ fun ChatScreen(
             },
             onOpenAttachment = { path, mimeType ->
                 viewModel.obtenerUrlAdjunto(path) { url ->
-                    if (url != null) runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                            setDataAndType(Uri.parse(url), mimeType ?: "*/*")
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        })
+                    if (url != null && (mimeType?.startsWith("image/") == true || mimeType?.startsWith("video/") == true)) {
+                        mediaInViewer = url to mimeType
+                    } else if (url != null) {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                setDataAndType(Uri.parse(url), mimeType ?: "*/*")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                        }
                     }
                 }
             },
             onGetAttachmentUrl = { path, callback -> viewModel.obtenerUrlAdjunto(path, callback) }
         )
+        mediaInViewer?.let { (url, mimeType) ->
+            FullscreenMediaViewerDialog(url, mimeType) { mediaInViewer = null }
+        }
     } else {
         // Chat List View
         Scaffold(
@@ -612,7 +621,7 @@ private fun MessageBubble(
                                     setMediaController(MediaController(viewContext).also { it.setAnchorView(this) })
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth().height(210.dp)
+                            modifier = Modifier.fillMaxWidth().height(210.dp).clickable(onClick = onOpenAttachment)
                         )
                     }
                     Text(

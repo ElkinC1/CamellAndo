@@ -55,7 +55,6 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.camellando.data.model.ServiceContractStatus
 import com.example.camellando.data.repository.ContractReviewRepository
-import com.example.camellando.data.repository.NotificationRepository
 import com.example.camellando.data.repository.OfferRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.ServiceContractRepository
@@ -64,7 +63,6 @@ import com.example.camellando.data.repository.StorageRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import java.time.Instant
 import java.util.Locale
 
 private val ContractBlue = Color(0xFF9A6700)
@@ -93,7 +91,10 @@ data class ContractHistoryItem(
     val dateLabel: String,
     val completedAtLabel: String?,
     val cancelledAtLabel: String?,
-    val isCurrentUserClient: Boolean
+    val isCurrentUserClient: Boolean,
+    val resolutionRequestType: String? = null,
+    val resolutionRequestStatus: String? = null,
+    val resolutionResponseReason: String? = null
 )
 
 suspend fun loadContractHistoryItems(
@@ -192,7 +193,10 @@ suspend fun loadContractHistoryItems(
                 dateLabel = contract.createdAt.take(10),
                 completedAtLabel = contract.completedAt?.take(10),
                 cancelledAtLabel = contract.cancelledAt?.take(10),
-                isCurrentUserClient = isCurrentUserClient
+                isCurrentUserClient = isCurrentUserClient,
+                resolutionRequestType = contract.resolutionRequestType,
+                resolutionRequestStatus = contract.resolutionRequestStatus,
+                resolutionResponseReason = contract.resolutionResponseReason
             )
         }
     }.awaitAll()
@@ -207,80 +211,32 @@ fun contractStatusLabel(status: ServiceContractStatus): String = when (status) {
 suspend fun updateContractHistoryStatus(
     contract: ContractHistoryItem,
     currentUserId: String,
-    currentUserName: String,
     newStatus: ServiceContractStatus,
     rating: Int? = null,
     reviewText: String? = null,
-    serviceContractRepository: ServiceContractRepository,
-    contractReviewRepository: ContractReviewRepository,
-    notificationRepository: NotificationRepository
+    serviceContractRepository: ServiceContractRepository
 ): Result<ContractHistoryItem> {
-    val updateRes = serviceContractRepository.updateContractStatus(contract.id, newStatus)
-    if (updateRes.isFailure) {
-        return Result.failure(updateRes.exceptionOrNull() ?: Exception("No se pudo actualizar el contrato."))
+    if (!contract.isCurrentUserClient) {
+        return Result.failure(IllegalStateException("Solo el contratador puede solicitar este cambio."))
+    }
+    val requestType = if (newStatus == ServiceContractStatus.COMPLETED) "COMPLETION" else "CANCELLATION"
+    val requestRes = serviceContractRepository.requestContractResolution(
+        contractId = contract.id,
+        clientId = currentUserId,
+        requestType = requestType,
+        rating = rating?.takeIf { newStatus == ServiceContractStatus.COMPLETED && it in 1..5 },
+        review = reviewText?.takeIf { newStatus == ServiceContractStatus.COMPLETED }
+    )
+    if (requestRes.isFailure) {
+        return Result.failure(requestRes.exceptionOrNull() ?: Exception("No se pudo enviar la solicitud."))
     }
 
-    var savedRating = contract.rating
-    var savedReview = contract.reviewText
-    if (newStatus == ServiceContractStatus.COMPLETED && rating != null && rating in 1..5) {
-        val reviewRes = runCatching {
-            contractReviewRepository.createReview(
-                contractId = contract.id,
-                reviewerId = currentUserId,
-                reviewedUserId = contract.counterpartId,
-                rating = rating,
-                review = reviewText
-            ).getOrNull()
-        }.getOrNull()
-        if (reviewRes != null) {
-            savedRating = reviewRes.rating
-            savedReview = reviewRes.review
-        } else {
-            savedRating = rating
-            savedReview = reviewText
-        }
-    }
-
-    val actorName = currentUserName.ifBlank { "Un usuario" }
-    val (notifType, notifTitle, notifBody) = when (newStatus) {
-        ServiceContractStatus.COMPLETED -> Triple(
-            "CONTRACT_COMPLETED",
-            "Trabajo finalizado",
-            "$actorName marcó como exitoso el servicio: ${contract.serviceTitle}"
-        )
-        ServiceContractStatus.CANCELLED -> Triple(
-            "CONTRACT_CANCELLED",
-            "Contratación cancelada",
-            "$actorName canceló la contratación de: ${contract.serviceTitle}"
-        )
-        ServiceContractStatus.IN_PROGRESS -> Triple(
-            "CONTRACT_UPDATED",
-            "Contrato actualizado",
-            "$actorName actualizó el estado de: ${contract.serviceTitle}"
-        )
-    }
-
-    runCatching {
-        notificationRepository.createNotification(
-            recipientId = contract.counterpartId,
-            actorId = currentUserId,
-            type = notifType,
-            title = notifTitle,
-            body = notifBody,
-            relatedType = "CONTRACT",
-            relatedId = contract.id
-        )
-    }
-
-    val today = Instant.now().toString().take(10)
     return Result.success(
         contract.copy(
-            status = newStatus,
-            statusLabel = contractStatusLabel(newStatus),
-            rating = savedRating,
-            reviewText = savedReview,
-            completedAtLabel = if (newStatus == ServiceContractStatus.COMPLETED) today else null,
-            cancelledAtLabel = if (newStatus == ServiceContractStatus.CANCELLED) today else null
+            statusLabel = contractStatusLabel(contract.status),
+            resolutionRequestType = requestType,
+            resolutionRequestStatus = "PENDING",
+            resolutionResponseReason = null
         )
     )
 }
@@ -466,6 +422,21 @@ private fun ContractHistoryCard(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+
+                when (contract.resolutionRequestStatus) {
+                    "PENDING" -> Text(
+                        text = "Tu solicitud de ${if (contract.resolutionRequestType == "COMPLETION") "finalización" else "cancelación"} está pendiente de respuesta del prestador.",
+                        color = Color(0xFF805500),
+                        fontSize = 12.sp
+                    )
+                    "DECLINED" -> contract.resolutionResponseReason?.takeIf { it.isNotBlank() }?.let { reason ->
+                        Text(
+                            text = "El prestador declinó la solicitud: $reason",
+                            color = Color(0xFFB91C1C),
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
 
@@ -815,7 +786,10 @@ fun ContractDetailDialog(
                     }
                 }
 
-                if (isOwnProfile && contract.status == ServiceContractStatus.IN_PROGRESS) {
+                if (isOwnProfile && contract.isCurrentUserClient &&
+                    contract.status == ServiceContractStatus.IN_PROGRESS &&
+                    contract.resolutionRequestStatus != "PENDING"
+                ) {
                     HorizontalDivider(color = Color(0xFFF1F5F9))
 
                     when (step) {
@@ -838,7 +812,7 @@ fun ContractDetailDialog(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        "Finalizar trabajo (Exitoso)",
+                                        "Solicitar finalización",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp
                                     )
@@ -880,7 +854,7 @@ fun ContractDetailDialog(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = "¿Confirmas que el trabajo finalizó con éxito?",
+                                        text = "¿Quieres solicitar al prestador confirmar que el trabajo finalizó?",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF166534)
@@ -959,7 +933,7 @@ fun ContractDetailDialog(
                                                     strokeWidth = 2.dp
                                                 )
                                             } else {
-                                                Text("Finalizar", color = Color.White, fontWeight = FontWeight.Bold)
+                                                Text("Enviar solicitud", color = Color.White, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -978,13 +952,13 @@ fun ContractDetailDialog(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = "¿Cancelar esta contratación?",
+                                        text = "¿Quieres solicitar la cancelación de esta contratación?",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF991B1B)
                                     )
                                     Text(
-                                        text = "El contrato pasará a estado Cancelado en el historial.",
+                                        text = "El prestador recibirá la solicitud y podrá aceptarla o declinarla indicando el motivo.",
                                         fontSize = 12.sp,
                                         color = Color(0xFFB91C1C)
                                     )
@@ -1014,7 +988,7 @@ fun ContractDetailDialog(
                                                     strokeWidth = 2.dp
                                                 )
                                             } else {
-                                                Text("Confirmar", color = Color.White, fontWeight = FontWeight.Bold)
+                                                Text("Enviar solicitud", color = Color.White, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
