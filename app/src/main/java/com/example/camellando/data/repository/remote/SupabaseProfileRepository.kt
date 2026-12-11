@@ -9,6 +9,7 @@ import com.example.camellando.data.model.dto.UpdateAccountStatusDto
 import com.example.camellando.data.model.dto.UpdateProfileDto
 import com.example.camellando.data.model.mapper.toDomain
 import com.example.camellando.data.repository.ProfileRepository
+import com.example.camellando.data.repository.asIdentificationAlreadyRegistered
 import com.example.camellando.data.repository.repositorySafeCall
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -113,32 +114,36 @@ class SupabaseProfileRepository @Inject constructor(
 
     override suspend fun updateProfile(profile: Profile): Result<Profile> {
         val result = repositorySafeCall {
-            val updateDto = UpdateProfileDto(
-                displayName = profile.displayName,
-                role = profile.role.name,
-                bio = profile.bio,
-                avatarPath = profile.avatarPath,
-                cvPath = profile.cvPath,
-                cvVisible = profile.cvVisible,
-                location = profile.location,
-                birthDate = profile.birthDate,
-                identification = profile.identification,
-                occupation = profile.occupation,
-                experienceYears = profile.experienceYears,
-                minPrice = profile.minPrice,
-                maxPrice = profile.maxPrice
-            )
+            try {
+                val updateDto = UpdateProfileDto(
+                    displayName = profile.displayName,
+                    role = profile.role.name,
+                    bio = profile.bio,
+                    avatarPath = profile.avatarPath,
+                    cvPath = profile.cvPath,
+                    cvVisible = profile.cvVisible,
+                    location = profile.location,
+                    birthDate = profile.birthDate,
+                    identification = profile.identification,
+                    occupation = profile.occupation,
+                    experienceYears = profile.experienceYears,
+                    minPrice = profile.minPrice,
+                    maxPrice = profile.maxPrice
+                )
 
-            supabase
-                .from("profiles")
-                .update(updateDto) {
-                    filter {
-                        eq("id", profile.id)
+                supabase
+                    .from("profiles")
+                    .update(updateDto) {
+                        filter {
+                            eq("id", profile.id)
+                        }
+                        select()
                     }
-                    select()
-                }
-                .decodeSingle<ProfileDto>()
-                .toDomain()
+                    .decodeSingle<ProfileDto>()
+                    .toDomain()
+            } catch (exception: Exception) {
+                throw exception.asIdentificationAlreadyRegistered()
+            }
         }
         result.onSuccess { updated ->
             val currentUser = supabase.auth.currentUserOrNull()

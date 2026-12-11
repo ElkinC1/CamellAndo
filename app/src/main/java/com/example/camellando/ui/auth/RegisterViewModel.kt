@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.camellando.data.model.ProviderRegistrationDetails
 import com.example.camellando.data.model.UserRole
 import com.example.camellando.data.repository.AuthRepository
+import com.example.camellando.data.repository.EmailAlreadyRegisteredException
+import com.example.camellando.data.repository.IdentificationAlreadyRegisteredException
 import com.example.camellando.data.repository.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -26,7 +28,6 @@ class RegisterViewModel @Inject constructor(
 
     fun onNombreChanged(v: String) = updateForm { copy(nombre = v) }
     fun onApellidoChanged(v: String) = updateForm { copy(apellido = v) }
-    fun onCantonChanged(v: String) = updateForm { copy(canton = v) }
     fun onNacimientoChanged(v: String) = updateForm { copy(nacimiento = v) }
     fun onIdentificacionChanged(v: String) = updateForm { copy(identificacion = v) }
     fun onCorreoChanged(v: String) = updateForm { copy(correo = v) }
@@ -39,11 +40,15 @@ class RegisterViewModel @Inject constructor(
                 isGoogleProfileCompletion = true,
                 isProfileLoading = true,
                 registerSucceeded = false,
-                successRole = null
+                successRole = null,
+                emailErrorMessage = null,
+                birthDateErrorMessage = null,
+                identificationErrorMessage = null
             )
         }
         viewModelScope.launch {
             val userId = authRepository.getCurrentUserId().getOrNull()
+            val email = authRepository.getCurrentUserEmail().orEmpty()
             val profile = userId?.let { profileRepository.getProfile(it).getOrNull() }
             if (profile == null) {
                 _uiState.update {
@@ -60,7 +65,7 @@ class RegisterViewModel @Inject constructor(
                 it.copy(
                     nombre = nameParts.firstOrNull().orEmpty(),
                     apellido = nameParts.getOrNull(1).orEmpty(),
-                    canton = profile.location ?: "Selecciona",
+                    correo = email,
                     nacimiento = profile.birthDate.toDisplayDate(),
                     identificacion = profile.identification.orEmpty(),
                     isGoogleProfileCompletion = true,
@@ -84,7 +89,10 @@ class RegisterViewModel @Inject constructor(
                 successRole = null,
                 requiresEmailConfirmation = false,
                 isGoogleProfileCompletion = false,
-                isProfileLoading = false
+                isProfileLoading = false,
+                emailErrorMessage = null,
+                birthDateErrorMessage = null,
+                identificationErrorMessage = null
             )
         }
     }
@@ -92,38 +100,91 @@ class RegisterViewModel @Inject constructor(
     fun validateCommonFields(): Boolean {
         val state = _uiState.value
         val email = state.correo.trim()
+        val identification = state.identificacion
         val birthDate = state.nacimiento.toIsoDate()
+        val birthDateError = when {
+            state.nacimiento.isBlank() -> null
+            birthDate == null -> "La fecha de nacimiento no tiene un formato válido."
+            !birthDate.isAtLeastRequiredAge() -> "Debes tener al menos 18 años para crear una cuenta."
+            else -> null
+        }
 
-        val validationError = when {
+        val requiredFieldsError = when {
             state.nombre.isBlank() || state.apellido.isBlank() ||
-                state.canton == "Selecciona" || state.nacimiento.isBlank() ||
-                state.identificacion.isBlank() || (!state.isGoogleProfileCompletion && (
-                email.isBlank() || state.contrasena.isBlank() || state.repetirContrasena.isBlank()
+                state.nacimiento.isBlank() ||
+                state.identificacion.isBlank() || email.isBlank() || (!state.isGoogleProfileCompletion && (
+                state.contrasena.isBlank()
                 )) ->
                 "Completa todos los campos obligatorios."
-
-            !state.isGoogleProfileCompletion &&
-                !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() ->
-                "Ingresa un correo válido."
-
-            !state.isGoogleProfileCompletion && state.contrasena.length < 6 ->
-                "La contraseña debe tener al menos 6 caracteres."
-
-            !state.isGoogleProfileCompletion && state.contrasena != state.repetirContrasena ->
-                "Las contraseñas no coinciden."
-
-            birthDate == null ->
-                "La fecha de nacimiento no tiene un formato válido."
 
             else -> null
         }
 
-        if (validationError != null) {
-            _uiState.update { it.copy(errorMessage = validationError, registerSucceeded = false) }
+        val emailError = if (email.isBlank()) {
+            if (state.isGoogleProfileCompletion) "No se pudo obtener el correo de Google." else null
+        } else {
+            when {
+                !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() ->
+                    "Ingresa un correo válido."
+
+                /*validar que el correo termne en @gmail.com
+                !email.endsWith("@gmail.com", ignoreCase = true) ->
+                    "El correo debe terminar en @gmail.com."*/
+
+                else -> null
+            }
+        }
+        val identificationError = identification.takeIf(String::isNotBlank)
+            ?.let(::validateEcuadorianIdentification)
+
+        if (requiredFieldsError != null || birthDateError != null || emailError != null || identificationError != null) {
+            _uiState.update {
+                it.copy(
+                    errorMessage = requiredFieldsError,
+                    birthDateErrorMessage = birthDateError,
+                    emailErrorMessage = emailError,
+                    identificationErrorMessage = identificationError,
+                    passwordErrorMessage = null,
+                    repeatPasswordErrorMessage = null,
+                    registerSucceeded = false
+                )
+            }
             return false
         }
 
-        _uiState.update { it.copy(errorMessage = null) }
+        if (!state.isGoogleProfileCompletion) {
+            val passwordError = validatePassword(state.contrasena)
+            val repeatPasswordError = when {
+                state.repetirContrasena.isBlank() -> "Confirma tu contraseña."
+                state.contrasena != state.repetirContrasena -> "Las contraseñas no coinciden."
+                else -> null
+            }
+            if (passwordError != null || repeatPasswordError != null) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = null,
+                        birthDateErrorMessage = null,
+                        emailErrorMessage = null,
+                        identificationErrorMessage = null,
+                        passwordErrorMessage = passwordError,
+                        repeatPasswordErrorMessage = repeatPasswordError,
+                        registerSucceeded = false
+                    )
+                }
+                return false
+            }
+        }
+
+        _uiState.update {
+            it.copy(
+                errorMessage = null,
+                birthDateErrorMessage = null,
+                emailErrorMessage = null,
+                identificationErrorMessage = null,
+                passwordErrorMessage = null,
+                repeatPasswordErrorMessage = null
+            )
+        }
         return true
     }
 
@@ -153,6 +214,7 @@ class RegisterViewModel @Inject constructor(
             it.copy(
                 isLoading = true,
                 errorMessage = null,
+                birthDateErrorMessage = null,
                 registerSucceeded = false,
                 requiresEmailConfirmation = false
             )
@@ -163,7 +225,7 @@ class RegisterViewModel @Inject constructor(
                 password = state.contrasena,
                 displayName = displayName,
                 role = role,
-                location = state.canton,
+                location = LOCATION_MANTA,
                 birthDate = birthDate,
                 identification = state.identificacion.trim(),
                 occupation = providerDetails?.occupation,
@@ -184,11 +246,21 @@ class RegisterViewModel @Inject constructor(
                         requiresEmailConfirmation = requiresEmailConfirmation
                     )
                 }
-            }.onFailure {
+            }.onFailure { error ->
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = "No se pudo crear la cuenta. Verifica tus datos e inténtalo de nuevo."
+                        identificationErrorMessage = if (error is IdentificationAlreadyRegisteredException) {
+                            "Esta cédula ya está registrada."
+                        } else null,
+                        emailErrorMessage = if (error is EmailAlreadyRegisteredException) {
+                            "Este correo ya está registrado. Inicia sesión con esa cuenta."
+                        } else null,
+                        errorMessage = if (
+                            error is EmailAlreadyRegisteredException ||
+                            error is IdentificationAlreadyRegisteredException
+                        ) null else
+                            "No se pudo crear la cuenta. Verifica tus datos e inténtalo de nuevo."
                     )
                 }
             }
@@ -217,7 +289,7 @@ class RegisterViewModel @Inject constructor(
             val updatedProfile = profile.copy(
                 displayName = "${state.nombre.trim()} ${state.apellido.trim()}",
                 role = role,
-                location = state.canton,
+                location = LOCATION_MANTA,
                 birthDate = birthDate,
                 identification = state.identificacion.trim(),
                 occupation = providerDetails?.occupation,
@@ -240,7 +312,11 @@ class RegisterViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = "No se pudo guardar tu perfil. ${error.localizedMessage.orEmpty()}"
+                            identificationErrorMessage = if (error is IdentificationAlreadyRegisteredException) {
+                                "Esta cédula ya está registrada."
+                            } else null,
+                            errorMessage = if (error is IdentificationAlreadyRegisteredException) null else
+                                "No se pudo guardar tu perfil. ${error.localizedMessage.orEmpty()}"
                         )
                     }
                 }
@@ -248,15 +324,77 @@ class RegisterViewModel @Inject constructor(
     }
 
     private fun updateForm(transform: RegisterUiState.() -> RegisterUiState) {
-        _uiState.update { it.transform().copy(errorMessage = null, registerSucceeded = false) }
+        _uiState.update {
+            val updatedState = it.transform()
+            updatedState.copy(
+                errorMessage = null,
+                birthDateErrorMessage = if (updatedState.nacimiento != it.nacimiento) null else it.birthDateErrorMessage,
+                emailErrorMessage = null,
+                identificationErrorMessage = null,
+                passwordErrorMessage = null,
+                repeatPasswordErrorMessage = null,
+                registerSucceeded = false
+            )
+        }
+    }
+
+    private fun validatePassword(password: String): String? = when {
+        password != password.trim() ->
+            "La contraseña no debe empezar ni terminar con espacios."
+
+        password.length < MIN_PASSWORD_LENGTH ->
+            "La contraseña debe tener al menos $MIN_PASSWORD_LENGTH caracteres."
+
+        password.none(Char::isUpperCase) ->
+            "Incluye al menos una letra mayúscula."
+
+        password.none(Char::isLowerCase) ->
+            "Incluye al menos una letra minúscula."
+
+        password.none(Char::isDigit) ->
+            "Incluye al menos un número."
+
+        password.none { !it.isLetterOrDigit() && !it.isWhitespace() } ->
+            "Incluye al menos un carácter especial, como !, @ o #."
+
+        else -> null
+    }
+
+    private fun validateEcuadorianIdentification(identification: String): String? {
+        if (identification.length != CEDULA_LENGTH || identification.any { it !in '0'..'9' }) {
+            return "La identificación debe tener exactamente 10 dígitos."
+        }
+
+        val digits = identification.map { it.digitToInt() }
+        val sum = digits.take(CEDULA_LENGTH - 1).mapIndexed { index, digit ->
+            if (index % 2 == 0) {
+                val doubled = digit * 2
+                if (doubled > 9) doubled - 9 else doubled
+            } else {
+                digit
+            }
+        }.sum()
+        val expectedCheckDigit = (10 - (sum % 10)) % 10
+
+        return if (digits.last() == expectedCheckDigit) {
+            null
+        } else {
+            "La identificación no es válida. Revisa el dígito verificador."
+        }
     }
 
     private fun String.toIsoDate(): String? = runCatching {
-        val formatter = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
-        formatter.isLenient = false
-        val parsed = formatter.parse(this) ?: return null
-        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(parsed)
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(java.time.format.ResolverStyle.STRICT)
+        java.time.LocalDate.parse(this, formatter).toString()
     }.getOrNull()
+
+    private fun String.isAtLeastRequiredAge(): Boolean = runCatching {
+        val birthDate = java.time.LocalDate.parse(this)
+        val today = java.time.LocalDate.now(java.time.ZoneId.of("America/Guayaquil"))
+        !birthDate.isAfter(today) &&
+            java.time.Period.between(birthDate, today).years >= MINIMUM_REGISTRATION_AGE
+    }.getOrDefault(false)
 
     private fun String?.toDisplayDate(): String = runCatching {
         val formatter = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
@@ -264,4 +402,11 @@ class RegisterViewModel @Inject constructor(
         val parsed = formatter.parse(this ?: return "") ?: return ""
         java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(parsed)
     }.getOrDefault("")
+
+    private companion object {
+        const val LOCATION_MANTA = "Manta"
+        const val MIN_PASSWORD_LENGTH = 8
+        const val CEDULA_LENGTH = 10
+        const val MINIMUM_REGISTRATION_AGE = 18
+    }
 }

@@ -46,10 +46,7 @@ fun RegisterScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var isPasswordVisible by remember { mutableStateOf(false) }
-    var expandedCanton by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
-
-    val listaCantones = listOf("Manta", "Portoviejo", "Jaramijó", "Montecristi", "Chone", "Otro")
 
     // Diálogo Selector de Fecha Nativo de Material 3
     if (showDatePicker) {
@@ -148,90 +145,67 @@ fun RegisterScreen(
                     fontSize = 14.sp,
                     color = Color(0xFF64748B)
                 )
+                Column {
+                    Text(
+                        text = "Correo de Google",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF334155)
+                    )
+                    Text(
+                        text = state.correo.ifBlank { "No se pudo obtener el correo" },
+                        fontSize = 14.sp,
+                        color = if (state.emailErrorMessage != null) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            Color(0xFF64748B)
+                        }
+                    )
+                    state.emailErrorMessage?.let { message ->
+                        Text(message, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
 
             if (state.isProfileLoading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            // Nombres y Apellidos
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Nombre", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
-                    Spacer(modifier = Modifier.height(4.dp))
-                    OutlinedTextField(
-                        value = state.nombre,
-                        onValueChange = viewModel::onNombreChanged,
-                        placeholder = { Text("Ej. Juan", color = Color(0xFF94A3B8), fontSize = 13.sp) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = Color(0xFFF8FAFC),
-                            focusedContainerColor = Color.White
-                        )
+            // Nombres y apellidos en campos separados a ancho completo.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("Nombre", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = state.nombre,
+                    onValueChange = viewModel::onNombreChanged,
+                    placeholder = { Text("Ej. Juan", color = Color(0xFF94A3B8), fontSize = 13.sp) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color(0xFFF8FAFC),
+                        focusedContainerColor = Color.White
                     )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Apellido", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
-                    Spacer(modifier = Modifier.height(4.dp))
-                    OutlinedTextField(
-                        value = state.apellido,
-                        onValueChange = viewModel::onApellidoChanged,
-                        placeholder = { Text("Ej. Pérez", color = Color(0xFF94A3B8), fontSize = 13.sp) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = Color(0xFFF8FAFC),
-                            focusedContainerColor = Color.White
-                        )
-                    )
-                }
+                )
             }
 
-            // Cantón y Fecha de Nacimiento
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Cantón", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
-                    Spacer(modifier = Modifier.height(4.dp))
-                    ExposedDropdownMenuBox(
-                        expanded = expandedCanton,
-                        onExpandedChange = { expandedCanton = !expandedCanton }
-                    ) {
-                        OutlinedTextField(
-                            value = state.canton,
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCanton) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = Color(0xFFF8FAFC),
-                                focusedContainerColor = Color.White
-                            ),
-                            modifier = Modifier.menuAnchor()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expandedCanton,
-                            onDismissRequest = { expandedCanton = false }
-                        ) {
-                            listaCantones.forEach { cantonSeleccionado ->
-                                DropdownMenuItem(
-                                    text = { Text(cantonSeleccionado) },
-                                    onClick = {
-                                        viewModel.onCantonChanged(cantonSeleccionado)
-                                        expandedCanton = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("Apellido", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = state.apellido,
+                    onValueChange = viewModel::onApellidoChanged,
+                    placeholder = { Text("Ej. Pérez", color = Color(0xFF94A3B8), fontSize = 13.sp) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color(0xFFF8FAFC),
+                        focusedContainerColor = Color.White
+                    )
+                )
+            }
 
-                Column(modifier = Modifier.weight(1f)) {
+            // La ubicación se guarda internamente como Manta; no se solicita al usuario.
+            Column(modifier = Modifier.fillMaxWidth()) {
                     Text("Nacimiento", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(
@@ -249,12 +223,18 @@ fun RegisterScreen(
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
+                        isError = state.birthDateErrorMessage != null,
+                        supportingText = {
+                            state.birthDateErrorMessage?.let { message ->
+                                Text(message, color = MaterialTheme.colorScheme.error)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedContainerColor = Color(0xFFF8FAFC),
                             focusedContainerColor = Color.White
                         )
                     )
-                }
             }
 
             // Identificación (Cédula)
@@ -265,6 +245,12 @@ fun RegisterScreen(
                 placeholder = { Text("1300000000", color = Color(0xFF94A3B8)) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
+                isError = state.identificationErrorMessage != null,
+                supportingText = {
+                    state.identificationErrorMessage?.let { message ->
+                        Text(message, color = MaterialTheme.colorScheme.error)
+                    }
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedContainerColor = Color(0xFFF8FAFC),
                     focusedContainerColor = Color.White
@@ -281,6 +267,12 @@ fun RegisterScreen(
                     leadingIcon = { Icon(Icons.Default.Mail, contentDescription = null, tint = Color(0xFF94A3B8)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
+                    isError = state.emailErrorMessage != null,
+                    supportingText = {
+                        state.emailErrorMessage?.let { message ->
+                            Text(message, color = MaterialTheme.colorScheme.error)
+                        }
+                    },
                     colors = OutlinedTextFieldDefaults.colors(
                         unfocusedContainerColor = Color(0xFFF8FAFC),
                         focusedContainerColor = Color.White
@@ -290,43 +282,61 @@ fun RegisterScreen(
             // Contraseña
                 Text("Contraseña", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
                 OutlinedTextField(
-                value = state.contrasena,
-                onValueChange = viewModel::onContrasenaChanged,
-                placeholder = { Text("••••••••", color = Color(0xFF94A3B8)) },
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8)) },
-                trailingIcon = {
-                    IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
-                        Icon(
-                            imageVector = if (isPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                            contentDescription = null,
-                            tint = Color(0xFF94A3B8)
+                    value = state.contrasena,
+                    onValueChange = viewModel::onContrasenaChanged,
+                    placeholder = { Text("••••••••", color = Color(0xFF94A3B8)) },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8)) },
+                    trailingIcon = {
+                        IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
+                            Icon(
+                                imageVector = if (isPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                contentDescription = null,
+                                tint = Color(0xFF94A3B8)
+                            )
+                        }
+                    },
+                    visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    isError = state.passwordErrorMessage != null,
+                    supportingText = {
+                        Text(
+                            text = state.passwordErrorMessage
+                                ?: "Mínimo 8 caracteres, con mayúscula, minúscula, número y carácter especial; sin espacios al inicio o al final.",
+                            color = if (state.passwordErrorMessage != null) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                Color(0xFF64748B)
+                            }
                         )
-                    }
-                },
-                visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = Color(0xFFF8FAFC),
-                    focusedContainerColor = Color.White
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color(0xFFF8FAFC),
+                        focusedContainerColor = Color.White
+                    )
                 )
-            )
 
             // Repetir Contraseña
                 Text("Repetir contraseña", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
                 OutlinedTextField(
-                value = state.repetirContrasena,
-                onValueChange = viewModel::onRepetirContrasenaChanged,
-                placeholder = { Text("••••••••", color = Color(0xFF94A3B8)) },
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8)) },
-                visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = Color(0xFFF8FAFC),
-                    focusedContainerColor = Color.White
+                    value = state.repetirContrasena,
+                    onValueChange = viewModel::onRepetirContrasenaChanged,
+                    placeholder = { Text("••••••••", color = Color(0xFF94A3B8)) },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8)) },
+                    visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    isError = state.repeatPasswordErrorMessage != null,
+                    supportingText = {
+                        state.repeatPasswordErrorMessage?.let { message ->
+                            Text(message, color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color(0xFFF8FAFC),
+                        focusedContainerColor = Color.White
+                    )
                 )
-            )
 
             }
 

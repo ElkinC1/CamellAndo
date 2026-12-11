@@ -4,6 +4,8 @@ import com.example.camellando.data.model.AuthSessionState
 import com.example.camellando.data.model.UserRole
 import com.example.camellando.data.model.dto.CreateProfileDto
 import com.example.camellando.data.repository.AuthRepository
+import com.example.camellando.data.repository.EmailAlreadyRegisteredException
+import com.example.camellando.data.repository.asIdentificationAlreadyRegistered
 import com.example.camellando.data.repository.repositorySafeCall
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -31,27 +33,36 @@ class SupabaseAuthRepository @Inject constructor(
         minPrice: Double?,
         maxPrice: Double?
     ): Result<String> = repositorySafeCall {
-        val profileMetadata = CreateProfileDto(
-            displayName = displayName,
-            role = role.name,
-            location = location,
-            birthDate = birthDate,
-            identification = identification,
-            occupation = occupation,
-            experienceYears = experienceYears,
-            minPrice = minPrice,
-            maxPrice = maxPrice
-        ).toAuthMetadata()
+        try {
+            val profileMetadata = CreateProfileDto(
+                displayName = displayName,
+                role = role.name,
+                location = location,
+                birthDate = birthDate,
+                identification = identification,
+                occupation = occupation,
+                experienceYears = experienceYears,
+                minPrice = minPrice,
+                maxPrice = maxPrice
+            ).toAuthMetadata()
 
-        val createdUser = supabase.auth.signUpWith(Email) {
-            this.email = email
-            this.password = password
-            data = profileMetadata
+            val createdUser = supabase.auth.signUpWith(Email) {
+                this.email = email
+                this.password = password
+                data = profileMetadata
+            }
+
+            // Supabase oculta si una cuenta confirmada existe y devuelve identities vacío.
+            if (createdUser?.identities?.isEmpty() == true) {
+                throw EmailAlreadyRegisteredException()
+            }
+
+            createdUser?.id
+                ?: supabase.auth.currentUserOrNull()?.id
+                ?: error("Supabase no devolvió el ID del usuario registrado.")
+        } catch (exception: Exception) {
+            throw exception.asIdentificationAlreadyRegistered()
         }
-
-        createdUser?.id
-            ?: supabase.auth.currentUserOrNull()?.id
-            ?: error("Supabase no devolvió el ID del usuario registrado.")
     }
 
     override suspend fun signIn(

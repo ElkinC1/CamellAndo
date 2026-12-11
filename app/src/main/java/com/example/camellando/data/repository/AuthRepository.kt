@@ -29,3 +29,7 @@ interface AuthRepository {
     suspend fun sendPasswordResetEmail(email: String): Result<Unit>
     fun observeSession(): Flow<AuthSessionState>
 }
+
+class EmailAlreadyRegisteredException : Exception("El correo ya está registrado.")
+
+class IdentificationAlreadyRegisteredException : Exception("La identificación ya está registrada.")
