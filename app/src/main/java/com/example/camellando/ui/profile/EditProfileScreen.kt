@@ -81,7 +81,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private val EditBlue = Color(0xFF2563EB)
+private val EditBlue = Color(0xFF9A6700)
 private val EditBg = Color(0xFFF7F9FC)
 private val EditTextDark = Color(0xFF111827)
 private val EditTextMuted = Color(0xFF64748B)
@@ -241,7 +241,7 @@ fun EditProfileScreen(
                                     .fillMaxSize()
                                     .background(
                                         brush = Brush.linearGradient(
-                                            listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))
+                                            listOf(Color(0xFFC68E17), Color(0xFF805500))
                                         ),
                                         shape = CircleShape
                                     ),

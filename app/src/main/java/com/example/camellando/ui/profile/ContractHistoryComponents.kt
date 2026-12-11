@@ -67,7 +67,7 @@ import kotlinx.coroutines.coroutineScope
 import java.time.Instant
 import java.util.Locale
 
-private val ContractBlue = Color(0xFF2563EB)
+private val ContractBlue = Color(0xFF9A6700)
 private val ContractGray = Color(0xFF64748B)
 private val ContractDark = Color(0xFF1F2937)
 
@@ -288,7 +288,7 @@ suspend fun updateContractHistoryStatus(
 @Composable
 private fun contractStatusColors(status: ServiceContractStatus): Pair<Color, Color> = when (status) {
     ServiceContractStatus.COMPLETED -> Color(0xFFE9FBF3) to Color(0xFF16805D)
-    ServiceContractStatus.IN_PROGRESS -> Color(0xFFEFF6FF) to Color(0xFF1D4ED8)
+    ServiceContractStatus.IN_PROGRESS -> Color(0xFFFFF4D6) to Color(0xFF805500)
     ServiceContractStatus.CANCELLED -> Color(0xFFFEF2F2) to Color(0xFFDC2626)
 }
 
@@ -333,7 +333,7 @@ fun ContractHistorySection(
             Spacer(Modifier.weight(1f))
 
             Surface(
-                color = Color(0xFFEEF4FF),
+                color = Color(0xFFFFF4D6),
                 shape = RoundedCornerShape(15.dp)
             ) {
                 Text(

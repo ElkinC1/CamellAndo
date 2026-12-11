@@ -59,7 +59,7 @@ fun NegotiationFlowScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator(color = Color(0xFF1E60F9))
+                            CircularProgressIndicator(color = Color(0xFF9A6700))
                             Text("Cargando oferta...", fontSize = 14.sp, color = Color(0xFF475569))
                         }
                     }

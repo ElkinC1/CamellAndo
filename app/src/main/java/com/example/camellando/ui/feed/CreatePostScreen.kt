@@ -113,7 +113,7 @@ fun CreatePostContent(
     }
 
     val scrollState = rememberScrollState()
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
     var previewPhotoIndex by remember { mutableStateOf<Int?>(null) }
 
     Scaffold(
@@ -143,7 +143,7 @@ fun CreatePostContent(
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFE8F0FE)
+                    color = Color(0xFFFFF4D6)
                 ) {
                     Text(
                         text = uiState.estadoPublicacion,
@@ -510,7 +510,7 @@ fun CreatePostContent(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = primaryBlue,
-                        disabledContainerColor = Color(0xFF93C5FD)
+                        disabledContainerColor = Color(0xFFE6C77A)
                     )
                 ) {
                     if (uiState.isLoading) {

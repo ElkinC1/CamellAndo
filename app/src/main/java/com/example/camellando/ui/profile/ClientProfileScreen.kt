@@ -24,7 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 
-private val ClientBlue = Color(0xFF2563EB)
+private val ClientBlue = Color(0xFF9A6700)
 private val ClientGray = Color(0xFF64748B)
 
 @Composable
@@ -87,8 +87,8 @@ fun ClientProfileScreen(
                     .background(
                         brush = androidx.compose.ui.graphics.Brush.linearGradient(
                             listOf(
-                                Color(0xFF3B82F6),
-                                Color(0xFF1D4ED8)
+                                Color(0xFFC68E17),
+                                Color(0xFF805500)
                             )
                         ),
                         shape = CircleShape

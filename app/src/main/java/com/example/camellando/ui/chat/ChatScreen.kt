@@ -41,7 +41,7 @@ import com.example.camellando.ui.components.BottomNavigationBar
 import com.example.camellando.ui.navigation.Screen
 import coil.compose.AsyncImage
 
-private val PrimaryBlue = Color(0xFF1E60F9)
+private val PrimaryBlue = Color(0xFF9A6700)
 private val BackgroundGray = Color(0xFFF8FAFC)
 private val TextDark = Color(0xFF0F172A)
 private val TextMuted = Color(0xFF64748B)

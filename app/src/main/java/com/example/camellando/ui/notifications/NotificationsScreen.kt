@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private val NotifBlue = Color(0xFF1E60F9)
+private val NotifBlue = Color(0xFF9A6700)
 private val NotifBg = Color(0xFFF8FAFC)
 private val NotifDark = Color(0xFF0F172A)
 private val NotifMuted = Color(0xFF64748B)
@@ -134,7 +134,7 @@ fun NotificationsScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Surface(
-                            color = Color(0xFFEFF6FF),
+                            color = Color(0xFFFFF4D6),
                             shape = CircleShape,
                             modifier = Modifier.size(72.dp)
                         ) {
@@ -219,7 +219,7 @@ private fun NotificationCard(
     onClick: () -> Unit
 ) {
     val (icon, iconTint, iconBg) = notificationVisuals(item.type)
-    val cardBg = if (item.isRead) Color.White else Color(0xFFF0F6FF)
+    val cardBg = if (item.isRead) Color.White else Color(0xFFFFF4D6)
 
     Card(
         modifier = Modifier
@@ -301,10 +301,10 @@ private fun NotificationCard(
 }
 
 private fun notificationVisuals(type: String): Triple<ImageVector, Color, Color> = when (type.uppercase()) {
-    "OFFER_RECEIVED" -> Triple(Icons.Outlined.LocalOffer, Color(0xFF1E60F9), Color(0xFFEFF6FF))
-    "COUNTER_OFFER_RECEIVED" -> Triple(Icons.Outlined.SyncAlt, Color(0xFF2563EB), Color(0xFFEFF6FF))
+    "OFFER_RECEIVED" -> Triple(Icons.Outlined.LocalOffer, Color(0xFF9A6700), Color(0xFFFFF4D6))
+    "COUNTER_OFFER_RECEIVED" -> Triple(Icons.Outlined.SyncAlt, Color(0xFF9A6700), Color(0xFFFFF4D6))
     "OFFER_ACCEPTED" -> Triple(Icons.Outlined.CheckCircle, Color(0xFF059669), Color(0xFFECFDF5))
     "OFFER_REJECTED" -> Triple(Icons.Outlined.Close, Color(0xFFDC2626), Color(0xFFFEF2F2))
     "POST_COMMENT", "COMMENT_REPLY" -> Triple(Icons.Outlined.ChatBubbleOutline, Color(0xFFD97706), Color(0xFFFFFBEB))
-    else -> Triple(Icons.Outlined.NotificationsNone, Color(0xFF1E60F9), Color(0xFFEFF6FF))
+    else -> Triple(Icons.Outlined.NotificationsNone, Color(0xFF9A6700), Color(0xFFFFF4D6))
 }

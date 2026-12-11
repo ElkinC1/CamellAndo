@@ -42,7 +42,7 @@ fun RegisterScreen(
     onRegisterProviderSuccess: () -> Unit = {},
     onGoogleProfileCompletionSuccess: () -> Unit = {}
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var isPasswordVisible by remember { mutableStateOf(false) }

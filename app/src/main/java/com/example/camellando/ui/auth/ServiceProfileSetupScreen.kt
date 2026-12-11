@@ -366,7 +366,7 @@ fun ServiceProfileSetupContent(
                         .height(50.dp),
                     enabled = !uiState.hayErrorPrecio && !uiState.isLoading,
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9A6700))
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

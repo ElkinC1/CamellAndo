@@ -168,7 +168,7 @@ fun LoginScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFF111827),
                     unfocusedTextColor = Color(0xFF111827),
-                    focusedBorderColor = Color(0xFF2563EB)
+                    focusedBorderColor = Color(0xFF9A6700)
                 )
 
             )
@@ -233,7 +233,7 @@ fun LoginScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color(0xFF111827),
                     unfocusedTextColor = Color(0xFF111827),
-                    focusedBorderColor = Color(0xFF2563EB)
+                    focusedBorderColor = Color(0xFF9A6700)
                 )
             )
         }
@@ -247,7 +247,7 @@ fun LoginScreen(
             ) {
                 Text(
                     text = "¿Olvidaste tu contraseña?",
-                    color = Color(0xFF2563EB)
+                    color = Color(0xFF9A6700)
                 )
             }
         }
@@ -274,7 +274,7 @@ fun LoginScreen(
                 .height(54.dp),
             shape = RoundedCornerShape(28.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF2563EB)
+                containerColor = Color(0xFF9A6700)
             ),
             enabled = !uiState.isLoading
         ) {
@@ -381,7 +381,7 @@ fun LoginScreen(
             ) {
                 Text(
                     text = "Regístrate",
-                    color = Color(0xFF2563EB)
+                    color = Color(0xFF9A6700)
                 )
             }
         }

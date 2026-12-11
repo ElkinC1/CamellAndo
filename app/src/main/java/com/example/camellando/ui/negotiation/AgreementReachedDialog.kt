@@ -64,7 +64,7 @@ private fun AgreementReachedContent(
     onReadyClicked: () -> Unit,
     onViewDetailsClicked: () -> Unit
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
 
     Box(
         modifier = Modifier
@@ -117,7 +117,7 @@ private fun AgreementReachedContent(
                     Surface(
                         modifier = Modifier.size(90.dp),
                         shape = CircleShape,
-                        color = Color(0xFFF0F7FF)
+                        color = Color(0xFFFFF4D6)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             if (acuerdo.imagenIlustracionResId != null) {

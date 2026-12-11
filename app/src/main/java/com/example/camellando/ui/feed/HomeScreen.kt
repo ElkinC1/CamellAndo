@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,6 +17,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -69,6 +72,7 @@ import coil.compose.AsyncImage
 import com.example.camellando.ui.components.BottomNavigationBar
 import com.example.camellando.ui.components.FullscreenPhotoViewerDialog
 import com.example.camellando.ui.navigation.Screen
+import com.example.camellando.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -237,8 +241,25 @@ private fun HomeContent(
     unreadNotificationsCount: Int = 0,
     onDismissAlerta: () -> Unit = {}
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
     var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
+    val feedListState = rememberLazyListState()
+    var feedTopBarVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(feedListState) {
+        var previousIndex = 0
+        var previousOffset = 0
+        snapshotFlow { feedListState.firstVisibleItemIndex to feedListState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                if (index != previousIndex || offset != previousOffset) {
+                    val scrollingUp = index < previousIndex ||
+                        (index == previousIndex && offset < previousOffset)
+                    feedTopBarVisible = scrollingUp || (index == 0 && offset == 0)
+                    previousIndex = index
+                    previousOffset = offset
+                }
+            }
+    }
 
     val publicacionesFiltradas = remember(
         uiState.pestañaSeleccionada,
@@ -266,24 +287,21 @@ private fun HomeContent(
 
     Scaffold(
         topBar = {
+            AnimatedVisibility(
+                visible = feedTopBarVisible,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut()
+            ) {
             Column(modifier = Modifier.background(Color.White)) {
                 TopAppBar(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = primaryBlue,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        "C",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp
-                                    )
-                                }
-                            }
+                            Image(
+                                painter = painterResource(id = R.drawable.camellando_brand_logo),
+                                contentDescription = "Logo de CamellAndo",
+                                modifier = Modifier.size(40.dp),
+                                contentScale = ContentScale.Fit
+                            )
 
                             Spacer(modifier = Modifier.width(10.dp))
 
@@ -398,6 +416,7 @@ private fun HomeContent(
                     }
                 }
             }
+            }
         },
         bottomBar = {
             if (navController != null) {
@@ -442,6 +461,7 @@ private fun HomeContent(
                 }
             } else {
                 LazyColumn(
+                    state = feedListState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 12.dp),
@@ -715,7 +735,7 @@ private fun TarjetaServicioFeed(
     onEliminar: () -> Unit = {},
     onNavigateToProviderProfile: (String) -> Unit
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
     var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
     var showDoubleTapHeart by remember(servicio.id) { mutableStateOf(false) }
 
@@ -809,7 +829,7 @@ private fun TarjetaServicioFeed(
                 // Categoría, botón Guardar directo y menú de tres puntos (solo publicaciones propias)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
-                        color = Color(0xFFEFF6FF),
+                        color = Color(0xFFFFF4D6),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
@@ -1254,7 +1274,7 @@ private fun ReaccionesPostDialog(
     errorMessage: String?,
     onDismiss: () -> Unit
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
     var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
     val countLabel = if (isCargando) post.likes else reacciones.size
 
@@ -1411,7 +1431,7 @@ private fun ComentariosDialog(
     onSolicitarEliminarComentario: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
     var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
 
     AlertDialog(
@@ -1583,7 +1603,7 @@ private fun ComentariosDialog(
                 if (respondiendoA != null) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFEFF6FF),
+                        color = Color(0xFFFFF4D6),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 6.dp)
@@ -1644,7 +1664,7 @@ private fun ComentariosDialog(
                         enabled = comentarioDraft.isNotBlank() && !isEnviando,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = primaryBlue,
-                            disabledContainerColor = Color(0xFF93C5FD)
+                            disabledContainerColor = Color(0xFFE6C77A)
                         )
                     ) {
                         if (isEnviando) {
@@ -1689,7 +1709,7 @@ private fun ComentarioItemCard(
     onToggleLike: () -> Unit,
     onResponder: () -> Unit
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
     var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
     val likeColor = Color(0xFFEF4444)
 
@@ -1943,7 +1963,7 @@ private fun EditarPublicacionDialog(
     onGuardar: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
     var photoViewerState by remember { mutableStateOf<Pair<List<Any>, Int>?>(null) }
     val maxNuevas = (3 - state.totalFotos).coerceAtLeast(1)
     val photoPickerLauncher = rememberLauncherForActivityResult(

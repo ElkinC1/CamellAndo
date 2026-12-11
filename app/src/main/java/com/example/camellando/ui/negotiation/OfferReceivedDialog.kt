@@ -102,7 +102,7 @@ private fun OfferReceivedContent(
     onContraoferta: () -> Unit,
     onRechazarOferta: () -> Unit
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
 
     Box(
         modifier = Modifier
@@ -154,7 +154,7 @@ private fun OfferReceivedContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            color = Color(0xFFEFF6FF),
+                            color = Color(0xFFFFF4D6),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
@@ -217,7 +217,7 @@ private fun OfferReceivedContent(
                                 Surface(
                                     modifier = Modifier.size(48.dp),
                                     shape = CircleShape,
-                                    color = Color(0xFFEFF6FF)
+                                    color = Color(0xFFFFF4D6)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -315,7 +315,7 @@ private fun OfferReceivedContent(
                         Row(verticalAlignment = Alignment.Top) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFEFF6FF),
+                                color = Color(0xFFFFF4D6),
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -403,7 +403,7 @@ private fun OfferReceivedContent(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFF0F7FF)
+                    color = Color(0xFFFFF4D6)
                 ) {
                     Row(
                         modifier = Modifier

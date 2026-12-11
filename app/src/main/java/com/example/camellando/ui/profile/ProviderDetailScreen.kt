@@ -29,7 +29,7 @@ import com.example.camellando.data.model.Profile
 import com.example.camellando.data.model.UserRole
 
 private val PortfolioBackground = Color(0xFFF3F4F6)
-private val PortfolioBlue = Color(0xFF2563EB)
+private val PortfolioBlue = Color(0xFF9A6700)
 private val PortfolioText = Color(0xFF172B4D)
 private val PortfolioMuted = Color(0xFF64748B)
 
@@ -236,7 +236,7 @@ private fun PortfolioExperience(profile: Profile) {
 
                 profile.experienceYears?.takeIf { it.isNotBlank() }?.let { exp ->
                     Surface(
-                        color = Color(0xFFEFF6FF),
+                        color = Color(0xFFFFF4D6),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(

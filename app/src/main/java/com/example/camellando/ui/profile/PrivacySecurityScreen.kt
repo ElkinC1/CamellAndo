@@ -68,7 +68,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.camellando.data.model.UserRole
 
-private val SecurityBlue = Color(0xFF2563EB)
+private val SecurityBlue = Color(0xFF9A6700)
 private val SecurityBg = Color(0xFFF7F9FC)
 private val SecurityTextDark = Color(0xFF111827)
 private val SecurityTextMuted = Color(0xFF64748B)
@@ -220,7 +220,7 @@ fun PrivacySecurityScreen(
                     Box(
                         modifier = Modifier
                             .size(46.dp)
-                            .background(Color(0xFFEFF6FF), CircleShape),
+                            .background(Color(0xFFFFF4D6), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

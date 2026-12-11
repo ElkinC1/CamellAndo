@@ -44,7 +44,7 @@ fun CreateOfferDialog(
         }
     }
 
-    val azul = Color(0xFF2864E8)
+    val dorado = Color(0xFF9A6700)
     val texto = Color(0xFF273142)
     val fondoCampo = Color(0xFFF7F9FC)
 
@@ -96,7 +96,7 @@ fun CreateOfferDialog(
                             .padding(40.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = azul)
+                        CircularProgressIndicator(color = dorado)
                     }
                 } else {
                     Column(
@@ -122,7 +122,7 @@ fun CreateOfferDialog(
                                 )
 
                                 Surface(
-                                    color = Color(0xFFEFF5FF),
+                                    color = Color(0xFFFFF4D6),
                                     shape = RoundedCornerShape(50)
                                 ) {
                                     Text(
@@ -133,7 +133,7 @@ fun CreateOfferDialog(
                                         ),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = azul
+                                        color = dorado
                                     )
                                 }
                             }
@@ -164,7 +164,7 @@ fun CreateOfferDialog(
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedContainerColor = fondoCampo,
                                     unfocusedContainerColor = fondoCampo,
-                                    focusedBorderColor = azul,
+                                    focusedBorderColor = dorado,
                                     unfocusedBorderColor = Color(0xFFE0E7F0),
                                     focusedTextColor = texto,
                                     unfocusedTextColor = texto
@@ -223,7 +223,7 @@ fun CreateOfferDialog(
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedContainerColor = fondoCampo,
                                     unfocusedContainerColor = fondoCampo,
-                                    focusedBorderColor = azul,
+                                    focusedBorderColor = dorado,
                                     unfocusedBorderColor = Color(0xFFE0E7F0),
                                     focusedTextColor = texto,
                                     unfocusedTextColor = texto
@@ -258,7 +258,7 @@ fun CreateOfferDialog(
                                 .height(56.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = azul
+                                containerColor = dorado
                             ),
                             elevation = ButtonDefaults.buttonElevation(
                                 defaultElevation = 5.dp

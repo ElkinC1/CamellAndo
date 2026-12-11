@@ -60,7 +60,7 @@ fun BottomNavigationBar(
     modifier: Modifier = Modifier,
     unreadMessagesCount: Int = 0
 ) {
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
 
     NavigationBar(
         containerColor = Color.White,

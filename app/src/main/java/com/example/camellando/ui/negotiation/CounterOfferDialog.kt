@@ -33,7 +33,7 @@ fun CounterOfferDialog(
     var nuevoValor by remember { mutableStateOf("") }
     var nota by remember { mutableStateOf("") }
 
-    val primaryBlue = Color(0xFF1E60F9)
+    val primaryBlue = Color(0xFF9A6700)
     val textDark = Color(0xFF0F172A)
     val textMuted = Color(0xFF64748B)
     val fieldBg = Color(0xFFF7F9FC)
@@ -70,7 +70,7 @@ fun CounterOfferDialog(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Surface(
-                                color = Color(0xFFEFF6FF),
+                                color = Color(0xFFFFF4D6),
                                 shape = CircleShape,
                                 modifier = Modifier.size(38.dp)
                             ) {

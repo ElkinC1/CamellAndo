@@ -41,7 +41,7 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 
-private val ProfileBlue = Color(0xFF2563EB)
+private val ProfileBlue = Color(0xFF9A6700)
 private val ProfileText = Color(0xFF111827)
 private val ProfileGray = Color(0xFF6B7280)
 private val ProfileGold = Color(0xFFF59E0B)
@@ -299,7 +299,7 @@ private fun ProviderHeader(
                     .background(Color.White, CircleShape)
                     .padding(4.dp)
                     .background(
-                        color = Color(0xFFE8F0F8),
+                        color = Color(0xFFFFF8E8),
                         shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
@@ -779,7 +779,7 @@ private fun ProviderPostCard(
                     modifier = Modifier
                         .size(44.dp)
                         .background(
-                            Color(0xFFE8F0F8),
+                            Color(0xFFFFF8E8),
                             CircleShape
                         ),
                     contentAlignment = Alignment.Center

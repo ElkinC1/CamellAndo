@@ -43,7 +43,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 
-private val PostDetailBlue = Color(0xFF2563EB)
+private val PostDetailBlue = Color(0xFF9A6700)
 private val PostDetailMuted = Color(0xFF64748B)
 private val PostDetailBackground = Color(0xFFF5F7FB)
 
@@ -146,7 +146,7 @@ fun ServicePostDetailScreen(
                         ) {
                             Column(Modifier.padding(18.dp)) {
                                 Surface(
-                                    color = Color(0xFFE8F0FF),
+                                    color = Color(0xFFFFF4D6),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Text(

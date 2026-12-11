@@ -29,7 +29,7 @@ import com.example.camellando.ui.components.BottomNavigationBar
 import com.example.camellando.ui.navigation.Screen
 import java.util.Locale
 
-private val SearchBlue = Color(0xFF2563EB)
+private val SearchBlue = Color(0xFF9A6700)
 private val SearchBg = Color(0xFFF5F7FB)
 private val SearchMuted = Color(0xFF64748B)
 
@@ -205,7 +205,7 @@ fun SearchScreen(
             Spacer(Modifier.width(10.dp))
 
             Surface(
-                color = Color(0xFFE8F0FF),
+                color = Color(0xFFFFF4D6),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
@@ -485,7 +485,7 @@ private fun PublicationResultCard(
             .clickable { onPostClick(post.id) }
     ) {
         Column(Modifier.padding(16.dp)) {
-            Surface(color = Color(0xFFE8F0FF), shape = RoundedCornerShape(12.dp)) {
+            Surface(color = Color(0xFFFFF4D6), shape = RoundedCornerShape(12.dp)) {
                 Text(
                     post.category,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
