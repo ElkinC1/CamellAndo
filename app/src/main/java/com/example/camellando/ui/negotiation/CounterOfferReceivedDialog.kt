@@ -43,6 +43,10 @@ fun CounterOfferReceivedDialog(
     modifier: Modifier = Modifier,
     contraoferta: ContraOfertaDetalleModel? = null,
     viewModel: CounterOfferReceivedViewModel = hiltViewModel(),
+    canRespond: Boolean = true,
+    isProcessing: Boolean = false,
+    statusMessage: String? = null,
+    externalError: String? = null,
     onDismiss: () -> Unit = {},
     onAceptarContraoferta: () -> Unit = {},
     onContraoferta: () -> Unit = {},
@@ -64,17 +68,26 @@ fun CounterOfferReceivedDialog(
     if (uiState.mostrarDialogo) {
         Dialog(
             onDismissRequest = {
-                viewModel.onDismissDialog()
-                onDismiss()
+                if (!isProcessing) {
+                    viewModel.onDismissDialog()
+                    onDismiss()
+                }
             },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             CounterOfferReceivedContent(
                 modifier = modifier,
-                uiState = uiState,
+                uiState = uiState.copy(
+                    isLoading = uiState.isLoading || isProcessing,
+                    mensajeError = externalError ?: uiState.mensajeError
+                ),
+                canRespond = canRespond,
+                statusMessage = statusMessage,
                 onDismiss = {
-                    viewModel.onDismissDialog()
-                    onDismiss()
+                    if (!isProcessing) {
+                        viewModel.onDismissDialog()
+                        onDismiss()
+                    }
                 },
                 onAceptarContraoferta = {
                     if (viewModel.onAceptarContraoferta()) {
@@ -108,6 +121,8 @@ fun CounterOfferReceivedContent(
     onContraoferta: () -> Unit,
     onRechazarContraoferta: () -> Unit,
     modifier: Modifier = Modifier,
+    canRespond: Boolean = true,
+    statusMessage: String? = null,
     onDismissAlertaExito: () -> Unit = {}
 ) {
     val primaryBlue = Color(0xFF1E60F9)
@@ -189,7 +204,11 @@ fun CounterOfferReceivedContent(
                         color = Color(0xFF0F172A)
                     )
                     Text(
-                        text = "El prestador de servicios ha propuesto un nuevo monto para tu solicitud.",
+                        text = if (prestador.rol == "CLIENTE") {
+                            "El cliente ha propuesto un nuevo monto para el servicio."
+                        } else {
+                            "El prestador de servicios ha propuesto un nuevo monto para tu solicitud."
+                        },
                         fontSize = 13.sp,
                         color = Color(0xFF64748B)
                     )
@@ -431,7 +450,11 @@ fun CounterOfferReceivedContent(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Monto propuesto por el prestador",
+                                text = if (prestador.rol == "CLIENTE") {
+                                    "Monto propuesto por el cliente"
+                                } else {
+                                    "Monto propuesto por el prestador"
+                                },
                                 fontSize = 11.sp,
                                 color = Color(0xFF64748B)
                             )
@@ -476,80 +499,108 @@ fun CounterOfferReceivedContent(
                     Spacer(modifier = Modifier.height(4.dp))
                 }
 
-                // Botones de Acción
-                Button(
-                    onClick = onAceptarContraoferta,
-                    enabled = uiState.puedeNegociar && !uiState.isLoading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primaryBlue,
-                        disabledContainerColor = Color(0xFF93C5FD)
-                    )
-                ) {
-                    if (uiState.isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp
+                statusMessage?.let { msg ->
+                    Surface(
+                        color = Color(0xFFF1F5F9),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = msg,
+                            color = Color(0xFF475569),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(12.dp)
                         )
-                    } else {
+                    }
+                }
+
+                // Botones de Acción
+                if (canRespond) {
+                    Button(
+                        onClick = onAceptarContraoferta,
+                        enabled = uiState.puedeNegociar && !uiState.isLoading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primaryBlue,
+                            disabledContainerColor = Color(0xFF93C5FD)
+                        )
+                    ) {
+                        if (uiState.isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Aceptar Contraoferta",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onContraoferta,
+                        enabled = !uiState.isLoading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                Icons.Outlined.Check,
+                                Icons.Outlined.SyncAlt,
                                 contentDescription = null,
+                                tint = primaryBlue,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Aceptar Contraoferta",
+                                text = "Contraofertar",
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                color = primaryBlue
                             )
                         }
                     }
-                }
 
-                OutlinedButton(
-                    onClick = onContraoferta,
-                    enabled = !uiState.isLoading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Outlined.SyncAlt,
-                            contentDescription = null,
-                            tint = primaryBlue,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(
+                        onClick = onRechazarContraoferta,
+                        enabled = !uiState.isLoading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text(
-                            text = "Contraofertar",
-                            fontSize = 15.sp,
+                            text = "✕ Rechazar",
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = primaryBlue
+                            color = Color(0xFFEF4444)
                         )
                     }
-                }
-
-                TextButton(
-                    onClick = onRechazarContraoferta,
-                    enabled = !uiState.isLoading,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "✕ Rechazar",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFEF4444)
-                    )
+                } else {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Cerrar", color = Color(0xFF475569), fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

@@ -85,6 +85,8 @@ fun HomeScreen(
     onNavigateToChat: () -> Unit = {},
     onNavigateToOfferReceived: () -> Unit = {},
     unreadMessagesCount: Int = 0,
+    unreadNotificationsCount: Int = 0,
+    onRefreshNotifications: () -> Unit = {},
     onNavigate: (Screen) -> Unit = { screen ->
         when (screen) {
             Screen.Chat -> onNavigateToChat()
@@ -103,6 +105,7 @@ fun HomeScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.cargarFeed(forzar = true)
+                onRefreshNotifications()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -114,7 +117,10 @@ fun HomeScreen(
     HomeContent(
         uiState = uiState,
         navController = navController,
-        onRefresh = { viewModel.cargarFeed(forzar = true) },
+        onRefresh = {
+            viewModel.cargarFeed(forzar = true)
+            onRefreshNotifications()
+        },
         onPestañaSelected = viewModel::onPestañaSelected,
         onCategoriaSelected = viewModel::onCategoriaSelected,
         onToggleGuardar = viewModel::toggleGuardarServicio,
@@ -166,6 +172,7 @@ fun HomeScreen(
         onNavigateToOfferReceived = onNavigateToOfferReceived,
         onNavigate = onNavigate,
         unreadMessagesCount = unreadMessagesCount,
+        unreadNotificationsCount = unreadNotificationsCount,
         onDismissAlerta = viewModel::ocultarAlertaPublicacionCreada
     )
 }
@@ -227,6 +234,7 @@ private fun HomeContent(
     onNavigateToOfferReceived: () -> Unit = {},
     onNavigate: (Screen) -> Unit = {},
     unreadMessagesCount: Int = 0,
+    unreadNotificationsCount: Int = 0,
     onDismissAlerta: () -> Unit = {}
 ) {
     val primaryBlue = Color(0xFF1E60F9)
@@ -298,15 +306,17 @@ private fun HomeContent(
                         IconButton(onClick = onNavigateToOfferReceived) {
                             BadgedBox(
                                 badge = {
-                                    Badge(
-                                        containerColor = Color(0xFFEF4444),
-                                        contentColor = Color.White
-                                    ) {
-                                        Text(
-                                            text = "1",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                    if (unreadNotificationsCount > 0) {
+                                        Badge(
+                                            containerColor = Color(0xFFEF4444),
+                                            contentColor = Color.White
+                                        ) {
+                                            Text(
+                                                text = if (unreadNotificationsCount > 99) "99+" else unreadNotificationsCount.toString(),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                 }
                             ) {

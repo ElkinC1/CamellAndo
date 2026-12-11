@@ -15,6 +15,7 @@ import com.example.camellando.data.model.Profile
 import com.example.camellando.data.model.ServicePost
 import com.example.camellando.data.model.UserRole
 import com.example.camellando.data.repository.AuthRepository
+import com.example.camellando.data.repository.NotificationRepository
 import com.example.camellando.data.repository.ProfileRepository
 import com.example.camellando.data.repository.ServicePostRepository
 import com.example.camellando.data.repository.StorageRepository
@@ -47,6 +48,7 @@ class HomeViewModel @Inject constructor(
     private val storageRepository: StorageRepository,
     private val profileRepository: ProfileRepository,
     private val authRepository: AuthRepository,
+    private val notificationRepository: NotificationRepository,
     private val postLocalDataSource: PostLocalDataSource,
     private val contentResolver: ContentResolver,
     @param:ApplicationContext private val context: Context
@@ -908,6 +910,39 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun abrirComentariosPorPostId(postId: String) {
+        val existing = _uiState.value.publicaciones.find { it.id == postId }
+        if (existing != null) {
+            abrirComentarios(existing)
+            val parentIdsWithReplies = existing.comentariosList
+                .filter { it.respuestas.isNotEmpty() }
+                .map { it.id }
+                .toSet()
+            if (parentIdsWithReplies.isNotEmpty()) {
+                _uiState.update { it.copy(comentariosConRespuestasVisibles = parentIdsWithReplies) }
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                val userId = _uiState.value.currentUserId ?: authRepository.getCurrentUserId().getOrNull()
+                val role = userId?.let { getProfileCached(it)?.role }
+                val post = servicePostRepository.getPost(postId).getOrNull() ?: return@withContext null
+                mapearPostAServicio(post, userId, role)
+            } ?: return@launch
+
+            abrirComentarios(loaded)
+            val parentIdsWithReplies = loaded.comentariosList
+                .filter { it.respuestas.isNotEmpty() }
+                .map { it.id }
+                .toSet()
+            if (parentIdsWithReplies.isNotEmpty()) {
+                _uiState.update { it.copy(comentariosConRespuestasVisibles = parentIdsWithReplies) }
+            }
+        }
+    }
+
     /**
      * Comentarios y respuestas compartidas en Supabase (post_comments)
      */
@@ -1247,8 +1282,9 @@ class HomeViewModel @Inject constructor(
         val content = state.comentarioDraft.trim()
         if (content.isBlank() || state.isEnviandoComentario) return
 
+        val replyingTo = state.comentarioRespondiendoA
         // Hilo simple de un solo nivel: si responde a una respuesta, se enlaza al comentario padre
-        val parentCommentId = state.comentarioRespondiendoA?.let { target ->
+        val parentCommentId = replyingTo?.let { target ->
             target.parentCommentId ?: target.id
         }
 
@@ -1273,6 +1309,52 @@ class HomeViewModel @Inject constructor(
                     return@withContext Result.failure<Pair<Int, List<ComentarioModel>>>(
                         createResult.exceptionOrNull() ?: Exception("Error al enviar comentario")
                     )
+                }
+
+                // Notificar al autor del comentario respondido y/o al dueño de la publicación
+                val actorName = getProfileCached(userId)?.displayName?.ifBlank { null } ?: "Un usuario"
+                val snippet = content.take(80)
+                val postTitle = post.tituloDescripcion.ifBlank { post.categoria }.take(50)
+
+                if (replyingTo != null) {
+                    if (replyingTo.userId != userId) {
+                        runCatching {
+                            notificationRepository.createNotification(
+                                recipientId = replyingTo.userId,
+                                actorId = userId,
+                                type = "COMMENT_REPLY",
+                                title = "Respondieron a tu comentario",
+                                body = "$actorName respondió a tu comentario en \"$postTitle\": \"$snippet\"",
+                                relatedType = "POST",
+                                relatedId = post.id
+                            )
+                        }
+                    }
+                    if (post.providerId != userId && post.providerId != replyingTo.userId) {
+                        runCatching {
+                            notificationRepository.createNotification(
+                                recipientId = post.providerId,
+                                actorId = userId,
+                                type = "POST_COMMENT",
+                                title = "Nuevo comentario en tu publicación",
+                                body = "$actorName comentó en \"$postTitle\": \"$snippet\"",
+                                relatedType = "POST",
+                                relatedId = post.id
+                            )
+                        }
+                    }
+                } else if (post.providerId != userId) {
+                    runCatching {
+                        notificationRepository.createNotification(
+                            recipientId = post.providerId,
+                            actorId = userId,
+                            type = "POST_COMMENT",
+                            title = "Nuevo comentario en tu publicación",
+                            body = "$actorName comentó en \"$postTitle\": \"$snippet\"",
+                            relatedType = "POST",
+                            relatedId = post.id
+                        )
+                    }
                 }
 
                 val updatedRaw = servicePostRepository.getPostComments(post.id).getOrDefault(emptyList())

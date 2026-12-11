@@ -53,7 +53,7 @@ fun ServicePostDetailScreen(
     onBack: () -> Unit,
     onProviderClick: (String) -> Unit,
     onStartChat: (String) -> Unit,
-    onCotizar: () -> Unit
+    onCotizar: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -253,7 +253,7 @@ fun ServicePostDetailScreen(
                                     Text("Contactar")
                                 }
                                 Button(
-                                    onClick = onCotizar,
+                                    onClick = { onCotizar(post.id) },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(containerColor = PostDetailBlue),
                                     shape = RoundedCornerShape(12.dp)

@@ -63,17 +63,25 @@ data class OfertaDetalleModel(
 @Composable
 fun OfferReceivedDialog(
     oferta: OfertaDetalleModel = OfertaDetalleModel(),
+    canRespond: Boolean = true,
+    isProcessing: Boolean = false,
+    statusMessage: String? = null,
+    errorMessage: String? = null,
     onDismiss: () -> Unit = {},
     onAceptarOferta: () -> Unit = {},
     onContraoferta: () -> Unit = {},
     onRechazarOferta: () -> Unit = {}
 ) {
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isProcessing) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         OfferReceivedContent(
             oferta = oferta,
+            canRespond = canRespond,
+            isProcessing = isProcessing,
+            statusMessage = statusMessage,
+            errorMessage = errorMessage,
             onDismiss = onDismiss,
             onAceptarOferta = onAceptarOferta,
             onContraoferta = onContraoferta,
@@ -85,6 +93,10 @@ fun OfferReceivedDialog(
 @Composable
 private fun OfferReceivedContent(
     oferta: OfertaDetalleModel,
+    canRespond: Boolean,
+    isProcessing: Boolean,
+    statusMessage: String?,
+    errorMessage: String?,
     onDismiss: () -> Unit,
     onAceptarOferta: () -> Unit,
     onContraoferta: () -> Unit,
@@ -434,66 +446,120 @@ private fun OfferReceivedContent(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
+                errorMessage?.let { err ->
+                    Surface(
+                        color = Color(0xFFFEE2E2),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = err,
+                            color = Color(0xFFB91C1C),
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
+                statusMessage?.let { msg ->
+                    Surface(
+                        color = Color(0xFFF1F5F9),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = msg,
+                            color = Color(0xFF475569),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
                 // Botones de Acción
-                Button(
-                    onClick = onAceptarOferta,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = primaryBlue)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Outlined.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Aceptar Oferta",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                if (canRespond) {
+                    Button(
+                        onClick = onAceptarOferta,
+                        enabled = !isProcessing,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = primaryBlue)
+                    ) {
+                        if (isProcessing) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Aceptar Oferta",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
-                }
 
-                OutlinedButton(
-                    onClick = onContraoferta,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Outlined.SyncAlt,
-                            contentDescription = null,
-                            tint = primaryBlue,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedButton(
+                        onClick = onContraoferta,
+                        enabled = !isProcessing,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Outlined.SyncAlt,
+                                contentDescription = null,
+                                tint = primaryBlue,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Contraoferta",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryBlue
+                            )
+                        }
+                    }
+
+                    TextButton(
+                        onClick = onRechazarOferta,
+                        enabled = !isProcessing,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text(
-                            text = "Contraoferta",
-                            fontSize = 15.sp,
+                            text = "✕ Rechazar",
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = primaryBlue
+                            color = Color(0xFFEF4444)
                         )
                     }
-                }
-
-                TextButton(
-                    onClick = onRechazarOferta,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "✕ Rechazar",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFEF4444)
-                    )
+                } else {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Cerrar", color = Color(0xFF475569), fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -506,6 +572,10 @@ private fun OfferReceivedDialogPreview() {
     MaterialTheme {
         OfferReceivedContent(
             oferta = OfertaDetalleModel(),
+            canRespond = true,
+            isProcessing = false,
+            statusMessage = null,
+            errorMessage = null,
             onDismiss = {},
             onAceptarOferta = {},
             onContraoferta = {},

@@ -15,6 +15,14 @@ class SupabaseOfferRepository @Inject constructor(
     private val supabase: SupabaseClient
 ) : OfferRepository {
 
+    override suspend fun getOffer(offerId: String): Result<Offer> =
+        repositorySafeCall {
+            supabase.from("offers")
+                .select { filter { eq("id", offerId) } }
+                .decodeSingle<OfferDto>()
+                .toDomain()
+        }
+
     override suspend fun getOffersForPost(postId: String): Result<List<Offer>> =
         repositorySafeCall {
             supabase.from("offers")

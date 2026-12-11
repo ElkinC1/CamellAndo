@@ -5,7 +5,15 @@ sealed class Screen(val route: String) {
     object Login : Screen("login")
     object Register : Screen("register")
     object ServiceProfileSetup : Screen("service_profile_setup")
-    object CreateOffer : Screen("create_offer")
+    object CreateOffer : Screen("create_offer/{postId}") {
+        fun createRoute(postId: String): String =
+            "create_offer/${android.net.Uri.encode(postId)}"
+    }
+    object Notifications : Screen("notifications")
+    object Negotiation : Screen("negotiation/{offerId}") {
+        fun createRoute(offerId: String): String =
+            "negotiation/${android.net.Uri.encode(offerId)}"
+    }
     object ProviderProfile : Screen("provider_profile?userId={userId}") {
         fun createRoute(userId: String? = null): String =
             if (!userId.isNullOrBlank()) {

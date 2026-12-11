@@ -1,6 +1,7 @@
 package com.example.camellando.data.repository.remote
 
 import com.example.camellando.data.model.Notification
+import com.example.camellando.data.model.dto.CreateNotificationDto
 import com.example.camellando.data.model.dto.NotificationDto
 import com.example.camellando.data.model.mapper.toDomain
 import com.example.camellando.data.repository.NotificationRepository
@@ -62,4 +63,27 @@ class SupabaseNotificationRepository @Inject constructor(
             }
             Unit
         }
+
+    override suspend fun createNotification(
+        recipientId: String,
+        actorId: String?,
+        type: String,
+        title: String,
+        body: String,
+        relatedType: String?,
+        relatedId: String?
+    ): Result<Unit> = repositorySafeCall {
+        val dto = CreateNotificationDto(
+            recipientId = recipientId,
+            actorId = actorId,
+            type = type,
+            title = title,
+            body = body,
+            relatedType = relatedType,
+            relatedId = relatedId,
+            isRead = false
+        )
+        supabase.from("notifications").insert(dto)
+        Unit
+    }
 }

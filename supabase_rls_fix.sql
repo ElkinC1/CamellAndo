@@ -152,3 +152,99 @@ CREATE POLICY "Authenticated delete camellando-images"
 ON storage.objects FOR DELETE
 TO authenticated
 USING (bucket_id = 'camellando-images');
+
+-- 6. OFFERS: negociación entre cliente y prestador
+GRANT SELECT, INSERT, UPDATE ON public.offers TO authenticated;
+ALTER TABLE public.offers ENABLE ROW LEVEL SECURITY;
+
+DO $$
+DECLARE pol record;
+BEGIN
+    FOR pol IN
+        SELECT policyname
+        FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'offers'
+    LOOP
+        EXECUTE format('DROP POLICY IF EXISTS %I ON public.offers', pol.policyname);
+    END LOOP;
+END $$;
+
+CREATE POLICY "Offer participants can view offers"
+ON public.offers FOR SELECT TO authenticated
+USING (auth.uid() = client_id OR auth.uid() = provider_id);
+
+CREATE POLICY "Authenticated users can create offers"
+ON public.offers FOR INSERT TO authenticated
+WITH CHECK (auth.uid() = client_id OR auth.uid() = provider_id);
+
+CREATE POLICY "Offer participants can update offers"
+ON public.offers FOR UPDATE TO authenticated
+USING (auth.uid() = client_id OR auth.uid() = provider_id)
+WITH CHECK (auth.uid() = client_id OR auth.uid() = provider_id);
+
+-- 7. SERVICE_CONTRACTS: contratos generados al aceptar una oferta
+GRANT SELECT, INSERT, UPDATE ON public.service_contracts TO authenticated;
+ALTER TABLE public.service_contracts ENABLE ROW LEVEL SECURITY;
+
+DO $$
+DECLARE pol record;
+BEGIN
+    FOR pol IN
+        SELECT policyname
+        FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'service_contracts'
+    LOOP
+        EXECUTE format('DROP POLICY IF EXISTS %I ON public.service_contracts', pol.policyname);
+    END LOOP;
+END $$;
+
+CREATE POLICY "Contract participants can view contracts"
+ON public.service_contracts FOR SELECT TO authenticated
+USING (auth.uid() = client_id OR auth.uid() = provider_id);
+
+CREATE POLICY "Contract participants can create contracts"
+ON public.service_contracts FOR INSERT TO authenticated
+WITH CHECK (auth.uid() = client_id OR auth.uid() = provider_id);
+
+CREATE POLICY "Contract participants can update contracts"
+ON public.service_contracts FOR UPDATE TO authenticated
+USING (auth.uid() = client_id OR auth.uid() = provider_id)
+WITH CHECK (auth.uid() = client_id OR auth.uid() = provider_id);
+
+-- 8. NOTIFICATIONS: notificaciones de ofertas, contraofertas y comentarios
+GRANT SELECT, INSERT, UPDATE ON public.notifications TO authenticated;
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+
+DO $$
+DECLARE pol record;
+BEGIN
+    FOR pol IN
+        SELECT policyname
+        FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'notifications'
+    LOOP
+        EXECUTE format('DROP POLICY IF EXISTS %I ON public.notifications', pol.policyname);
+    END LOOP;
+END $$;
+
+CREATE POLICY "Users can view own notifications"
+ON public.notifications FOR SELECT TO authenticated
+USING (auth.uid() = recipient_id);
+
+CREATE POLICY "Authenticated users can send notifications"
+ON public.notifications FOR INSERT TO authenticated
+WITH CHECK (actor_id IS NULL OR auth.uid() = actor_id);
+
+CREATE POLICY "Users can update own notifications"
+ON public.notifications FOR UPDATE TO authenticated
+USING (auth.uid() = recipient_id)
+WITH CHECK (auth.uid() = recipient_id);
+
+DO $$
+BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+    WHEN insufficient_privilege THEN NULL;
+    WHEN undefined_object THEN NULL;
+END $$;

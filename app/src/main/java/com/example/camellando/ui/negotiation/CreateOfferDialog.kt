@@ -1,39 +1,55 @@
-
 package com.example.camellando.ui.negotiation
 
-import androidx.compose.foundation.BorderStroke
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun CreateOfferDialog(
+    viewModel: CreateOfferViewModel = hiltViewModel(),
     onDismiss: () -> Unit = {},
     onOfertar: () -> Unit = {}
 ) {
-    var presupuesto by remember { mutableStateOf("45,00") }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LaunchedEffect(state.offerSubmitted) {
+        if (state.offerSubmitted) {
+            Toast.makeText(context, "Oferta enviada al prestador.", Toast.LENGTH_SHORT).show()
+            viewModel.onNavigationHandled()
+            onOfertar()
+        }
+    }
 
     val azul = Color(0xFF2864E8)
     val texto = Color(0xFF273142)
     val fondoCampo = Color(0xFFF7F9FC)
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!state.isSubmitting) onDismiss() },
         properties = DialogProperties(
             usePlatformDefaultWidth = false
         )
@@ -46,7 +62,7 @@ fun CreateOfferDialog(
             contentAlignment = Alignment.Center
         ) {
             IconButton(
-                onClick = onDismiss,
+                onClick = { if (!state.isSubmitting) onDismiss() },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 4.dp)
@@ -73,160 +89,213 @@ fun CreateOfferDialog(
                     defaultElevation = 8.dp
                 )
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(22.dp)
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                if (state.isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(40.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        CircularProgressIndicator(color = azul)
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Tipo de trabajo",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = texto
+                                )
+
+                                Surface(
+                                    color = Color(0xFFEFF5FF),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = state.postCategory,
+                                        modifier = Modifier.padding(
+                                            horizontal = 10.dp,
+                                            vertical = 5.dp
+                                        ),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = azul
+                                    )
+                                }
+                            }
+
+                            if (state.providerName.isNotBlank()) {
+                                Text(
+                                    text = "Para: ${state.providerName}",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = state.taskDescription,
+                                onValueChange = viewModel::onTaskDescriptionChanged,
+                                placeholder = {
+                                    Text(
+                                        text = "Ej. Reparación de toma eléctrica y cableado en cocina",
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF94A3B8)
+                                    )
+                                },
+                                minLines = 2,
+                                maxLines = 4,
+                                enabled = !state.isSubmitting && !state.isOwnPost,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = fondoCampo,
+                                    unfocusedContainerColor = fondoCampo,
+                                    focusedBorderColor = azul,
+                                    unfocusedBorderColor = Color(0xFFE0E7F0),
+                                    focusedTextColor = texto,
+                                    unfocusedTextColor = texto
+                                ),
+                                textStyle = TextStyle(
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp
+                                )
+                            )
+                        }
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Tarea",
+                                text = "Precio dispuesto a pagar",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = texto
                             )
 
+                            OutlinedTextField(
+                                value = state.budgetText,
+                                onValueChange = viewModel::onBudgetChanged,
+                                placeholder = { Text("45.00", color = Color(0xFF94A3B8)) },
+                                enabled = !state.isSubmitting && !state.isOwnPost,
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                shape = RoundedCornerShape(14.dp),
+                                leadingIcon = {
+                                    Text(
+                                        text = "$",
+                                        modifier = Modifier.padding(start = 4.dp),
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = texto
+                                    )
+                                },
+                                trailingIcon = {
+                                    Surface(
+                                        color = Color(0xFFE9EEF5),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "USD",
+                                            modifier = Modifier.padding(
+                                                horizontal = 9.dp,
+                                                vertical = 5.dp
+                                            ),
+                                            fontSize = 11.sp,
+                                            color = Color(0xFF64748B)
+                                        )
+                                    }
+                                },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = fondoCampo,
+                                    unfocusedContainerColor = fondoCampo,
+                                    focusedBorderColor = azul,
+                                    unfocusedBorderColor = Color(0xFFE0E7F0),
+                                    focusedTextColor = texto,
+                                    unfocusedTextColor = texto
+                                ),
+                                textStyle = TextStyle(
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            )
+                        }
+
+                        state.errorMessage?.let { error ->
                             Surface(
-                                color = Color(0xFFEFF5FF),
-                                shape = RoundedCornerShape(50)
+                                color = Color(0xFFFEE2E2),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "Oficio / Servicio",
-                                    modifier = Modifier.padding(
-                                        horizontal = 10.dp,
-                                        vertical = 5.dp
-                                    ),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = azul
+                                    text = error,
+                                    color = Color(0xFFB91C1C),
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(12.dp)
                                 )
                             }
                         }
 
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
+                        Button(
+                            onClick = viewModel::submitOffer,
+                            enabled = !state.isSubmitting && !state.isOwnPost,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp),
                             shape = RoundedCornerShape(14.dp),
-                            color = fondoCampo,
-                            border = BorderStroke(
-                                1.dp,
-                                Color(0xFFE8EDF4)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = azul
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(
+                                defaultElevation = 5.dp
                             )
                         ) {
-                            Text(
-                                text = "Reparación de toma eléctrica y cableado",
-                                modifier = Modifier.padding(
-                                    horizontal = 14.dp,
-                                    vertical = 17.dp
-                                ),
-                                fontSize = 14.sp,
-                                color = texto,
-                                lineHeight = 20.sp
-                            )
-                        }
-                    }
-
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "Presupuesto",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = texto
-                        )
-
-                        OutlinedTextField(
-                            value = presupuesto,
-                            onValueChange = { nuevoValor ->
-                                if (
-                                    nuevoValor.all {
-                                        it.isDigit() || it == ',' || it == '.'
-                                    }
-                                ) {
-                                    presupuesto = nuevoValor
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            leadingIcon = {
-                                Text(
-                                    text = "$",
-                                    modifier = Modifier.padding(start = 4.dp),
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = texto
+                            if (state.isSubmitting) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.dp
                                 )
-                            },
-                            trailingIcon = {
-                                Surface(
-                                    color = Color(0xFFE9EEF5),
-                                    shape = RoundedCornerShape(6.dp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Enviando...",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Row(
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "USD",
-                                        modifier = Modifier.padding(
-                                            horizontal = 9.dp,
-                                            vertical = 5.dp
-                                        ),
-                                        fontSize = 11.sp,
-                                        color = Color(0xFF64748B)
+                                        text = "Ofertar",
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+
+                                    Spacer(modifier = Modifier.width(10.dp))
+
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
-                            },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = fondoCampo,
-                                unfocusedContainerColor = fondoCampo,
-                                focusedBorderColor = Color(0xFFE0E7F0),
-                                unfocusedBorderColor = Color(0xFFE0E7F0),
-                                focusedTextColor = texto,
-                                unfocusedTextColor = texto
-                            ),
-                            textStyle = TextStyle(
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                    }
-
-                    Button(
-                        onClick = onOfertar,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = azul
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(
-                            defaultElevation = 5.dp
-                        )
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Ofertar",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Spacer(modifier = Modifier.width(10.dp))
-
-                            Icon(
-                                imageVector = Icons.Default.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(21.dp)
-                            )
+                            }
                         }
                     }
                 }

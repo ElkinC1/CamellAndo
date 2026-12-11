@@ -11,4 +11,14 @@ interface NotificationRepository {
     suspend fun markAsRead(notificationId: String, recipientId: String): Result<Unit>
 
     suspend fun markAllAsRead(recipientId: String): Result<Unit>
+
+    suspend fun createNotification(
+        recipientId: String,
+        actorId: String?,
+        type: String,
+        title: String,
+        body: String,
+        relatedType: String? = null,
+        relatedId: String? = null
+    ): Result<Unit>
 }

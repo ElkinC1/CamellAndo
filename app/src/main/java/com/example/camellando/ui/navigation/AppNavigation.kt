@@ -23,6 +23,7 @@ import com.example.camellando.data.model.AuthSessionState
 import com.example.camellando.ui.chat.*
 import com.example.camellando.ui.feed.*
 import com.example.camellando.ui.negotiation.*
+import com.example.camellando.ui.notifications.*
 import com.example.camellando.ui.profile.*
 import com.example.camellando.ui.search.*
 
@@ -32,6 +33,8 @@ fun AppNavigation() {
     val loginViewModel: LoginViewModel = hiltViewModel()
     val chatViewModel: ChatViewModel = hiltViewModel()
     val chatUiState by chatViewModel.uiState.collectAsStateWithLifecycle()
+    val notificationsViewModel: NotificationsViewModel = hiltViewModel()
+    val notificationsUiState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
     val sessionViewModel: SessionViewModel = hiltViewModel()
     val sessionState by sessionViewModel.sessionState.collectAsStateWithLifecycle()
     val registerViewModel: RegisterViewModel = hiltViewModel()
@@ -69,6 +72,7 @@ fun AppNavigation() {
     LaunchedEffect(sessionState) {
         if (sessionState is AuthSessionState.SignedIn) {
             chatViewModel.cargarChats()
+            notificationsViewModel.refresh()
         }
     }
 
@@ -220,11 +224,15 @@ fun AppNavigation() {
 
 
         // Crear una oferta
-        composable(Screen.CreateOffer.route) {
+        composable(
+            route = Screen.CreateOffer.route,
+            arguments = listOf(navArgument("postId") { type = NavType.StringType })
+        ) {
             CreateOfferDialog(
-                onDismiss = navigateToHome,
+                onDismiss = { navController.popBackStack() },
                 onOfertar = {
-                    navigateToHome()
+                    notificationsViewModel.refresh()
+                    navController.popBackStack()
                 }
             )
         }
@@ -287,14 +295,28 @@ fun AppNavigation() {
             }
         }
 
-        composable(Screen.Home.route) {
+        composable(Screen.Home.route) { backStackEntry ->
+            val homeViewModel: HomeViewModel = hiltViewModel()
+            val pendingCommentsPostId by backStackEntry.savedStateHandle
+                .getStateFlow<String?>("openCommentsPostId", null)
+                .collectAsStateWithLifecycle()
+
+            LaunchedEffect(pendingCommentsPostId) {
+                val postId = pendingCommentsPostId
+                if (!postId.isNullOrBlank()) {
+                    homeViewModel.abrirComentariosPorPostId(postId)
+                    backStackEntry.savedStateHandle["openCommentsPostId"] = null
+                }
+            }
+
             HomeScreen(
+                viewModel = homeViewModel,
                 navController = navController,
                 onNavigateToCreatePost = {
                     navController.navigate(Screen.CreatePost.route)
                 },
                 onNavigateToDetail = { postId ->
-                    navController.navigate(Screen.CreateOffer.route) {
+                    navController.navigate(Screen.CreateOffer.createRoute(postId)) {
                         launchSingleTop = true
                     }
                 },
@@ -312,11 +334,15 @@ fun AppNavigation() {
                 },
                 onContactarProveedor = navigateToChatWithUser,
                 unreadMessagesCount = chatUiState.unreadMessagesCount,
+                unreadNotificationsCount = notificationsUiState.unreadCount,
+                onRefreshNotifications = { notificationsViewModel.refresh() },
                 onNavigateToChat = {
                     navController.navigate(Screen.Chat.route)
                 },
                 onNavigateToOfferReceived = {
-                    navController.navigate(Screen.OfferReceived.route)
+                    navController.navigate(Screen.Notifications.route) {
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -432,8 +458,49 @@ fun AppNavigation() {
                     navController.navigate(Screen.ProviderProfile.createRoute(providerId))
                 },
                 onStartChat = navigateToChatWithUser,
-                onCotizar = {
-                    navController.navigate(Screen.CreateOffer.route) { launchSingleTop = true }
+                onCotizar = { postId ->
+                    navController.navigate(Screen.CreateOffer.createRoute(postId)) { launchSingleTop = true }
+                }
+            )
+        }
+
+        composable(Screen.Notifications.route) {
+            NotificationsScreen(
+                viewModel = notificationsViewModel,
+                onBack = { navController.popBackStack() },
+                onOpenOffer = { offerId ->
+                    navController.navigate(Screen.Negotiation.createRoute(offerId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPostComments = { postId ->
+                    runCatching {
+                        navController.getBackStackEntry(Screen.Home.route)
+                            .savedStateHandle["openCommentsPostId"] = postId
+                    }
+                    val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(Screen.Home.route) { launchSingleTop = true }
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Screen.Negotiation.route,
+            arguments = listOf(navArgument("offerId") { type = NavType.StringType })
+        ) {
+            NegotiationFlowScreen(
+                onClose = {
+                    notificationsViewModel.refresh()
+                    navController.popBackStack()
+                },
+                onViewAgreementDetails = {
+                    notificationsViewModel.refresh()
+                    navController.navigate(Screen.MyProfile.route) {
+                        popUpTo(Screen.Home.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -474,7 +541,7 @@ fun AppNavigation() {
                     navController.navigate(Screen.AgreementReached.route)
                 },
                 onContraoferta = {
-                    navController.navigate(Screen.CreateOffer.route)
+                    navController.popBackStack()
                 },
                 onRechazarContraoferta = navigateToHome
             )
@@ -487,7 +554,7 @@ fun AppNavigation() {
                     navController.navigate(Screen.AgreementReached.route)
                 },
                 onContraoferta = {
-                    navController.navigate(Screen.CreateOffer.route)
+                    navController.popBackStack()
                 },
                 onRechazarContraoferta = navigateToHome
             )
